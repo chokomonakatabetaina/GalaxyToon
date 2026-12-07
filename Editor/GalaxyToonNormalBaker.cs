@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using static GalaxyToon.Editor.GalaxyToonText;
 
 namespace GalaxyToon.Editor
 {
@@ -29,7 +30,7 @@ namespace GalaxyToon.Editor
         private static readonly int[] Sizes = { 256, 512, 1024, 2048, 4096 };
 
         [MenuItem("Tools/GalaxyToon/ノーマルマップを作る (テクスチャから)", false, 41)]
-        public static void Open() => GetWindow<GalaxyToonNormalBaker>("ノーマルマップ");
+        public static void Open() => GetWindow<GalaxyToonNormalBaker>(L("ノーマルマップ", "Normal Map"));
 
         private void OnSelectionChange()
         {
@@ -45,44 +46,44 @@ namespace GalaxyToon.Editor
 
         private void OnGUI()
         {
-            EditorGUILayout.HelpBox("テクスチャの明るさから立体感(ノーマルマップ)を作ります。Renderer を選ぶとメインテクスチャが自動で入ります。", MessageType.Info);
-            target = (Renderer)EditorGUILayout.ObjectField(new GUIContent("対象の Renderer (任意)"), target, typeof(Renderer), true);
+            EditorGUILayout.HelpBox(L("テクスチャの明るさから立体感(ノーマルマップ)を作ります。Renderer を選ぶとメインテクスチャが自動で入ります。", "Creates a normal map from the brightness of a texture. Select a Renderer to fill in its main texture automatically."), MessageType.Info);
+            target = (Renderer)EditorGUILayout.ObjectField(new GUIContent(L("対象の Renderer (任意)", "Target Renderer (optional)")), target, typeof(Renderer), true);
             if (target != null)
             {
                 Material[] mats = target.sharedMaterials;
                 var names = new string[mats.Length];
-                for (int i = 0; i < mats.Length; i++) names[i] = $"{i}: {(mats[i] != null ? mats[i].name : "(なし)")}";
-                int newIndex = EditorGUILayout.Popup(new GUIContent("マテリアル"), Mathf.Clamp(materialIndex, 0, Mathf.Max(0, mats.Length - 1)), names);
+                for (int i = 0; i < mats.Length; i++) names[i] = $"{i}: {(mats[i] != null ? mats[i].name : L("(なし)", "(None)"))}";
+                int newIndex = EditorGUILayout.Popup(new GUIContent(L("マテリアル", "Material")), Mathf.Clamp(materialIndex, 0, Mathf.Max(0, mats.Length - 1)), names);
                 if (newIndex != materialIndex) { materialIndex = newIndex; source = null; savePath = ""; }
                 Material m = CurrentMaterial();
                 if (source == null && m != null && m.HasProperty("_BaseMap")) source = m.GetTexture("_BaseMap") as Texture2D;
             }
-            source = (Texture2D)EditorGUILayout.ObjectField(new GUIContent("元のテクスチャ", "明るい所を高く、暗い所を低いとみなします。"), source, typeof(Texture2D), false);
-            strength = EditorGUILayout.Slider(new GUIContent("強さ", "凹凸の深さ。"), strength, 0.1f, 5f);
-            blur = EditorGUILayout.IntSlider(new GUIContent("なめらかさ (px)", "先にぼかしてノイズを消す。"), blur, 0, 8);
-            detailOnly = EditorGUILayout.Toggle(new GUIContent("細かい模様だけ", "大きな明暗(影・塗り分け)を除いて、布目や毛束などの細かい凹凸だけを拾う。キャラにはふつう ON。"), detailOnly);
+            source = (Texture2D)EditorGUILayout.ObjectField(new GUIContent(L("元のテクスチャ", "Source Texture"), L("明るい所を高く、暗い所を低いとみなします。", "Bright areas are treated as high, dark areas as low.")), source, typeof(Texture2D), false);
+            strength = EditorGUILayout.Slider(new GUIContent(L("強さ", "Strength"), L("凹凸の深さ。", "Depth of the bumps.")), strength, 0.1f, 5f);
+            blur = EditorGUILayout.IntSlider(new GUIContent(L("なめらかさ (px)", "Smoothness (px)"), L("先にぼかしてノイズを消す。", "Blurs first to remove noise.")), blur, 0, 8);
+            detailOnly = EditorGUILayout.Toggle(new GUIContent(L("細かい模様だけ", "Fine Detail Only"), L("大きな明暗(影・塗り分け)を除いて、布目や毛束などの細かい凹凸だけを拾う。キャラにはふつう ON。", "Ignores large light and dark areas (painted shadows, color blocks) and keeps only fine bumps such as weave and hair strands. Usually ON for characters.")), detailOnly);
             using (new EditorGUI.DisabledScope(!detailOnly))
-                detailRadius = EditorGUILayout.IntSlider(new GUIContent("大きな明暗とみなす大きさ (px)"), detailRadius, 2, 64);
-            invert = EditorGUILayout.Toggle(new GUIContent("反転 (暗い所を高く)"), invert);
-            maxTextureSize = EditorGUILayout.IntPopup(new GUIContent("最大サイズ"), maxTextureSize, System.Array.ConvertAll(Sizes, s => new GUIContent(s.ToString())), Sizes);
+                detailRadius = EditorGUILayout.IntSlider(new GUIContent(L("大きな明暗とみなす大きさ (px)", "Large Area Size (px)")), detailRadius, 2, 64);
+            invert = EditorGUILayout.Toggle(new GUIContent(L("反転 (暗い所を高く)", "Invert (dark = high)")), invert);
+            maxTextureSize = EditorGUILayout.IntPopup(new GUIContent(L("最大サイズ", "Max Size")), maxTextureSize, System.Array.ConvertAll(Sizes, s => new GUIContent(s.ToString())), Sizes);
 
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (string.IsNullOrEmpty(savePath)) savePath = DefaultPath();
-                savePath = EditorGUILayout.TextField(new GUIContent("保存先"), savePath);
-                if (GUILayout.Button("選ぶ", GUILayout.Width(44f)))
+                savePath = EditorGUILayout.TextField(new GUIContent(L("保存先", "Save Path")), savePath);
+                if (GUILayout.Button(L("選ぶ", "Pick"), GUILayout.Width(44f)))
                 {
-                    string picked = EditorUtility.SaveFilePanelInProject("ノーマルマップの保存先", Path.GetFileNameWithoutExtension(savePath), "png", "保存先を選んでください。", Path.GetDirectoryName(savePath));
+                    string picked = EditorUtility.SaveFilePanelInProject(L("ノーマルマップの保存先", "Save Normal Map"), Path.GetFileNameWithoutExtension(savePath), "png", L("保存先を選んでください。", "Choose where to save."), Path.GetDirectoryName(savePath));
                     if (!string.IsNullOrEmpty(picked)) savePath = picked;
                 }
             }
-            applyToMaterial = EditorGUILayout.Toggle(new GUIContent("マテリアルに反映", "作ったら「立体感 (ノーマルマップ)」に入れる(GalaxyShader/Toon のとき)。"), applyToMaterial);
+            applyToMaterial = EditorGUILayout.Toggle(new GUIContent(L("マテリアルに反映", "Apply to Material"), L("作ったら「立体感 (ノーマルマップ)」に入れる(GalaxyShader/Toon のとき)。", "Assigns the result to the Normal Map slot (GalaxyShader/Toon only).")), applyToMaterial);
             using (new EditorGUI.DisabledScope(!applyToMaterial))
-                bumpScale = EditorGUILayout.Slider(new GUIContent("反映時の立体感の強さ"), bumpScale, 0f, 2f);
+                bumpScale = EditorGUILayout.Slider(new GUIContent(L("反映時の立体感の強さ", "Normal Strength")), bumpScale, 0f, 2f);
 
             EditorGUILayout.Space(6f);
             using (new EditorGUI.DisabledScope(source == null))
-                if (GUILayout.Button("作成", GUILayout.Height(28f))) Bake();
+                if (GUILayout.Button(L("作成", "Create"), GUILayout.Height(28f))) Bake();
             if (!string.IsNullOrEmpty(message)) EditorGUILayout.HelpBox(message, MessageType.None);
             if (preview != null)
             {
@@ -107,15 +108,15 @@ namespace GalaxyToon.Editor
             Material m = CurrentMaterial();
             if (applyToMaterial && m != null && m.HasProperty("_BumpMap"))
             {
-                Undo.RecordObject(m, "ノーマルマップを反映");
+                Undo.RecordObject(m, L("ノーマルマップを反映", "Apply Normal Map"));
                 m.SetTexture("_BumpMap", preview);
                 m.SetFloat("_BumpScale", bumpScale);
                 GalaxyToonGUI.Apply(m);
                 EditorUtility.SetDirty(m);
                 AssetDatabase.SaveAssets();
-                message = $"作りました: {path}\n「{m.name}」に反映しました。";
+                message = L($"作りました: {path}\n「{m.name}」に反映しました。", $"Created: {path}\nApplied to \"{m.name}\".");
             }
-            else message = $"作りました: {path}";
+            else message = L($"作りました: {path}", $"Created: {path}");
         }
     }
 

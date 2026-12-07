@@ -103,7 +103,7 @@ namespace GalaxyToon.Editor
                 EditorGUILayout.LabelField(L($"キャラのセットアップ ({roots.Count} 体)", $"Character Setup ({roots.Count})"), EditorStyles.boldLabel);
                 addFace = EditorGUILayout.Toggle(new GUIContent(L("Galaxy Toon Face を付ける", "Add Galaxy Toon Face"), L("顔の陰影・SDF 顔影・髪の影が首の向きについてくるようにします。", "Makes face shading, SDF face shadows, and hair shadows follow the head.")), addFace);
                 findEyes = EditorGUILayout.Toggle(new GUIContent(L("瞳と頬の位置を探す", "Find Eyes and Cheeks"), L("「瞳の範囲を探す」「頬の位置を探す」と同じ処理です。", "Same as \"Find Eye Range\" and \"Find Cheek Position\".")), findEyes);
-                bakeOutline = EditorGUILayout.Toggle(new GUIContent(L("輪郭線のなめらか法線を焼く", "Bake Smooth Outline Normals"), L("角で輪郭線が割れないようにします。焼いたメッシュは OutlineNormals フォルダに保存され、元の FBX / VRM は変わりません。", "Prevents the outline from splitting at hard edges. Baked meshes are saved to an OutlineNormals folder; the original FBX / VRM is not changed.")), bakeOutline);
+                bakeOutline = EditorGUILayout.Toggle(new GUIContent(L("輪郭線のなめらか法線を焼く", "Bake Outline Normals"), L("角で輪郭線が割れないようにします。焼いたメッシュは OutlineNormals フォルダに保存され、元の FBX / VRM は変わりません。", "Prevents the outline from splitting at hard edges. Baked meshes are saved to an OutlineNormals folder; the original FBX / VRM is not changed.")), bakeOutline);
                 hairShadow = EditorGUILayout.Toggle(new GUIContent(L("髪の影を設定する", "Set Up Hair Shadow"), L("髪に「髪の影を落とす」、顔と瞳に「髪の影を受ける」を当て、URP Renderer に髪の影の機能を追加します。", "Applies \"Cast Hair Shadow\" to hair and \"Receive Hair Shadow\" to the face and irises, and adds the hair shadow feature to the URP Renderer.")), hairShadow);
             }
 

@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using static GalaxyToon.Editor.GalaxyToonText;
 
 namespace GalaxyToon.Editor
 {
@@ -132,12 +133,12 @@ namespace GalaxyToon.Editor
         private Texture2D _previewTex;
         private string _message;
 
-        private static readonly string[] SlotNames = { "影のランプ (_ShadowRampTex)", "ハイライトのランプ (_SpecularRampTex)" };
+        private static string[] SlotNames => new[] { L("影のランプ (_ShadowRampTex)", "Shadow Ramp (_ShadowRampTex)"), L("ハイライトのランプ (_SpecularRampTex)", "Highlight Ramp (_SpecularRampTex)") };
 
         [MenuItem("Tools/GalaxyToon/ランプを編集・作成する (リアルタイム・グラデーション)", false, 44)]
         public static void Open()
         {
-            GetWindow<GalaxyToonRampEditorWindow>("ランプ編集");
+            GetWindow<GalaxyToonRampEditorWindow>(L("ランプ編集", "Ramp Editor"));
         }
 
         private void OnEnable()
@@ -146,6 +147,9 @@ namespace GalaxyToon.Editor
             {
                 InitDefaultGradients(TargetSlot.ShadowRamp);
             }
+            // 段の名前は書き換えられるので、初期値のままのときだけ英語にする
+            if (English && _rowLabels[0] == "段0: 肌 (SSS血色帯つき)")
+                _rowLabels = new[] { "Row 0: Skin (with SSS band)", "Row 1: Hair (2-step shadow)", "Row 2: Cloth (soft 2-step)", "Row 3: Metal (contrast)", "Row 4", "Row 5", "Row 6", "Row 7" };
             UpdateSelection();
         }
 
@@ -315,11 +319,11 @@ namespace GalaxyToon.Editor
         private void OnGUI()
         {
             EditorGUILayout.HelpBox(
-                "部位ごとの影ランプ・ハイライトランプをグラデーションで直接編集します。\n「リアルタイム反映」が ON なら、グラデーションを動かすと即座にシーンのモデルへ反映されます。",
+                L("部位ごとの影ランプ・ハイライトランプをグラデーションで直接編集します。\n「リアルタイム反映」が ON なら、グラデーションを動かすと即座にシーンのモデルへ反映されます。", "Edits the per-part shadow and highlight ramps directly as gradients.\nWith Live Preview on, moving a gradient updates the model in the scene immediately."),
                 MessageType.Info);
 
             EditorGUI.BeginChangeCheck();
-            _targetRenderer = (Renderer)EditorGUILayout.ObjectField(new GUIContent("対象の Renderer (任意)"), _targetRenderer, typeof(Renderer), true);
+            _targetRenderer = (Renderer)EditorGUILayout.ObjectField(new GUIContent(L("対象の Renderer (任意)", "Target Renderer (optional)")), _targetRenderer, typeof(Renderer), true);
             if (EditorGUI.EndChangeCheck() && _targetRenderer != null)
             {
                 _materialIndex = 0;
@@ -331,19 +335,19 @@ namespace GalaxyToon.Editor
                 var names = new string[mats.Length];
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    names[i] = $"{i}: {(mats[i] != null ? mats[i].name : "(なし)")}";
+                    names[i] = $"{i}: {(mats[i] != null ? mats[i].name : L("(なし)", "(None)"))}";
                 }
-                int newIdx = EditorGUILayout.Popup(new GUIContent("マテリアル"), Mathf.Clamp(_materialIndex, 0, Mathf.Max(0, mats.Length - 1)), names);
+                int newIdx = EditorGUILayout.Popup(new GUIContent(L("マテリアル", "Material")), Mathf.Clamp(_materialIndex, 0, Mathf.Max(0, mats.Length - 1)), names);
                 if (newIdx != _materialIndex)
                 {
                     _materialIndex = newIdx;
                     SyncMaterialFromRenderer();
                 }
             }
-            _targetMaterial = (Material)EditorGUILayout.ObjectField(new GUIContent("反映するマテリアル"), _targetMaterial, typeof(Material), false);
+            _targetMaterial = (Material)EditorGUILayout.ObjectField(new GUIContent(L("反映するマテリアル", "Material to Apply")), _targetMaterial, typeof(Material), false);
 
             EditorGUI.BeginChangeCheck();
-            _slot = (TargetSlot)EditorGUILayout.Popup(new GUIContent("編集するランプ"), (int)_slot, SlotNames);
+            _slot = (TargetSlot)EditorGUILayout.Popup(new GUIContent(L("編集するランプ", "Ramp to Edit")), (int)_slot, SlotNames);
             if (EditorGUI.EndChangeCheck())
             {
                 _savePath = "";
@@ -351,8 +355,8 @@ namespace GalaxyToon.Editor
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                _rowCount = EditorGUILayout.IntSlider(new GUIContent("段数 (部位の数)"), _rowCount, 1, 8);
-                if (GUILayout.Button("初期グラデーションに戻す", GUILayout.Width(160f)))
+                _rowCount = EditorGUILayout.IntSlider(new GUIContent(L("段数 (部位の数)", "Rows (number of parts)")), _rowCount, 1, 8);
+                if (GUILayout.Button(L("初期グラデーションに戻す", "Reset Gradients"), GUILayout.Width(160f)))
                 {
                     InitDefaultGradients(_slot);
                     ApplyLivePreview();
@@ -370,7 +374,7 @@ namespace GalaxyToon.Editor
             }
             bool gradChanged = EditorGUI.EndChangeCheck();
 
-            _livePreview = EditorGUILayout.Toggle(new GUIContent("マテリアルにリアルタイム反映", "編集中の一時テクスチャをマテリアルに入れて、その場で見た目を確認します。"), _livePreview);
+            _livePreview = EditorGUILayout.Toggle(new GUIContent(L("マテリアルにリアルタイム反映", "Live Preview on Material"), L("編集中の一時テクスチャをマテリアルに入れて、その場で見た目を確認します。", "Assigns a temporary texture to the material while editing so you can check the look in place.")), _livePreview);
             if (gradChanged)
             {
                 RebuildPreviewTexture();
@@ -386,15 +390,15 @@ namespace GalaxyToon.Editor
                 {
                     _savePath = DefaultSavePath();
                 }
-                _savePath = EditorGUILayout.TextField(new GUIContent("保存先 (.png)"), _savePath);
-                if (GUILayout.Button("選ぶ", GUILayout.Width(44f)))
+                _savePath = EditorGUILayout.TextField(new GUIContent(L("保存先 (.png)", "Save Path (.png)")), _savePath);
+                if (GUILayout.Button(L("選ぶ", "Pick"), GUILayout.Width(44f)))
                 {
                     string dir = Path.GetDirectoryName(_savePath);
                     string picked = EditorUtility.SaveFilePanelInProject(
-                        "ランプの保存先",
+                        L("ランプの保存先", "Save Ramp"),
                         Path.GetFileNameWithoutExtension(_savePath),
                         "png",
-                        "保存先を選んでください。",
+                        L("保存先を選んでください。", "Choose where to save."),
                         dir);
                     if (!string.IsNullOrEmpty(picked))
                     {
@@ -404,7 +408,7 @@ namespace GalaxyToon.Editor
             }
 
             EditorGUILayout.Space(6f);
-            if (GUILayout.Button("PNG に保存してマテリアルに反映", GUILayout.Height(28f)))
+            if (GUILayout.Button(L("PNG に保存してマテリアルに反映", "Save PNG and Apply to Material"), GUILayout.Height(28f)))
             {
                 SaveAndAssign();
             }
@@ -504,7 +508,7 @@ namespace GalaxyToon.Editor
                 string prop = _slot == TargetSlot.ShadowRamp ? "_ShadowRampTex" : "_SpecularRampTex";
                 if (_targetMaterial.HasProperty(prop))
                 {
-                    Undo.RecordObject(_targetMaterial, "ランプを反映");
+                    Undo.RecordObject(_targetMaterial, L("ランプを反映", "Apply Ramp"));
                     _targetMaterial.SetTexture(prop, savedAsset);
                     if (_previewedMaterial == _targetMaterial)
                     {
@@ -519,7 +523,7 @@ namespace GalaxyToon.Editor
                     AssetDatabase.SaveAssets();
                 }
             }
-            _message = $"保存しました: {_savePath}";
+            _message = L($"保存しました: {_savePath}", $"Saved: {_savePath}");
         }
     }
 }

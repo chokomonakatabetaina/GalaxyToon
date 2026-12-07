@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using static GalaxyToon.Editor.GalaxyToonText;
 
 namespace GalaxyToon.Editor
 {
@@ -28,7 +29,7 @@ namespace GalaxyToon.Editor
         [MenuItem("Tools/GalaxyToon/厚みマップを作る (SSS・肌透け用)", false, 42)]
         public static void Open()
         {
-            GetWindow<GalaxyToonThicknessBaker>("厚みマップ (SSS)");
+            GetWindow<GalaxyToonThicknessBaker>(L("厚みマップ (SSS)", "Thickness Map (SSS)"));
         }
 
         private void OnSelectionChange()
@@ -47,9 +48,9 @@ namespace GalaxyToon.Editor
         private void OnGUI()
         {
             EditorGUILayout.HelpBox(
-                "メッシュの肉厚を測り、SSS 用の厚みマップ(白い所 = 耳・鼻先・指先など薄く透ける部位)を作ります。\nヒエラルキーで Renderer を選ぶか、下に入れてください。",
+                L("メッシュの肉厚を測り、SSS 用の厚みマップ(白い所 = 耳・鼻先・指先など薄く透ける部位)を作ります。\nヒエラルキーで Renderer を選ぶか、下に入れてください。", "Measures the thickness of the mesh and creates a thickness map for SSS (white = thin, translucent parts such as ears, nose tip, and fingertips).\nSelect a Renderer in the Hierarchy or set it below."),
                 MessageType.Info);
-            _target = (Renderer)EditorGUILayout.ObjectField(new GUIContent("対象の Renderer"), _target, typeof(Renderer), true);
+            _target = (Renderer)EditorGUILayout.ObjectField(new GUIContent(L("対象の Renderer", "Target Renderer")), _target, typeof(Renderer), true);
             if (_target == null)
             {
                 return;
@@ -59,10 +60,10 @@ namespace GalaxyToon.Editor
             var names = new string[mats.Length];
             for (int i = 0; i < mats.Length; i++)
             {
-                names[i] = $"{i}: {(mats[i] != null ? mats[i].name : "(なし)")}";
+                names[i] = $"{i}: {(mats[i] != null ? mats[i].name : L("(なし)", "(None)"))}";
             }
             int newIndex = EditorGUILayout.Popup(
-                new GUIContent("マテリアル(サブメッシュ)", "このマテリアルが使う部分だけで作ります。"),
+                new GUIContent(L("マテリアル(サブメッシュ)", "Material (Submesh)"), L("このマテリアルが使う部分だけで作ります。", "Only the part that uses this material is baked.")),
                 Mathf.Clamp(_materialIndex, 0, Mathf.Max(0, mats.Length - 1)),
                 names);
             if (newIndex != _materialIndex)
@@ -72,18 +73,18 @@ namespace GalaxyToon.Editor
             }
 
             _resolution = EditorGUILayout.IntPopup(
-                new GUIContent("解像度"),
+                new GUIContent(L("解像度", "Resolution")),
                 _resolution,
                 System.Array.ConvertAll(Resolutions, r => new GUIContent(r.ToString())),
                 Resolutions);
             _maxThicknessCm = EditorGUILayout.Slider(
-                new GUIContent("薄い部位とみなす厚み (cm)", "表面から反対側の面までの厚みがこれより薄い場所(耳・指先・鼻先)が白くなります。"),
+                new GUIContent(L("薄い部位とみなす厚み (cm)", "Thin Threshold (cm)"), L("表面から反対側の面までの厚みがこれより薄い場所(耳・指先・鼻先)が白くなります。", "Places thinner than this, measured from the surface to the opposite side (ears, fingertips, nose tip), become white.")),
                 _maxThicknessCm, 0.5f, 15f);
             _baseSkinValue = EditorGUILayout.Slider(
-                new GUIContent("厚い部分の最低値", "頬や胴体など厚い部分にも「影の境目の血色」を残す強さ。逆光の耳透けだけにするなら 0〜0.1。"),
+                new GUIContent(L("厚い部分の最低値", "Thick Area Minimum"), L("頬や胴体など厚い部分にも「影の境目の血色」を残す強さ。逆光の耳透けだけにするなら 0〜0.1。", "How much of the reddish shadow border is kept on thick parts such as cheeks and torso. Use 0 to 0.1 for backlit ears only.")),
                 _baseSkinValue, 0f, 0.8f);
             _smoothness = EditorGUILayout.Slider(
-                new GUIContent("なめらかさ", "頂点どうしで厚みをぼかして、ポリゴンの角を目立たなくします。"),
+                new GUIContent(L("なめらかさ", "Smoothness"), L("頂点どうしで厚みをぼかして、ポリゴンの角を目立たなくします。", "Blurs the thickness between vertices so polygon edges are less visible.")),
                 _smoothness, 0f, 1f);
 
             using (new EditorGUILayout.HorizontalScope())
@@ -92,15 +93,15 @@ namespace GalaxyToon.Editor
                 {
                     _savePath = DefaultPath(mats, _materialIndex);
                 }
-                _savePath = EditorGUILayout.TextField(new GUIContent("保存先"), _savePath);
-                if (GUILayout.Button("選ぶ", GUILayout.Width(44f)))
+                _savePath = EditorGUILayout.TextField(new GUIContent(L("保存先", "Save Path")), _savePath);
+                if (GUILayout.Button(L("選ぶ", "Pick"), GUILayout.Width(44f)))
                 {
                     string dir = Path.GetDirectoryName(_savePath);
                     string picked = EditorUtility.SaveFilePanelInProject(
-                        "厚みマップの保存先",
+                        L("厚みマップの保存先", "Save Thickness Map"),
                         Path.GetFileNameWithoutExtension(_savePath),
                         "png",
-                        "保存先を選んでください。",
+                        L("保存先を選んでください。", "Choose where to save."),
                         dir);
                     if (!string.IsNullOrEmpty(picked))
                     {
@@ -109,11 +110,11 @@ namespace GalaxyToon.Editor
                 }
             }
             _applyToMaterial = EditorGUILayout.Toggle(
-                new GUIContent("マテリアルに反映", "作ったら、このマテリアルの「厚み・SSSマスク」に入れて SSS を ON にします。"),
+                new GUIContent(L("マテリアルに反映", "Apply to Material"), L("作ったら、このマテリアルの「厚み・SSSマスク」に入れて SSS を ON にします。", "Assigns the result to the Thickness / SSS Mask slot of this material and turns SSS on.")),
                 _applyToMaterial);
 
             EditorGUILayout.Space(6f);
-            if (GUILayout.Button("作成", GUILayout.Height(28f)))
+            if (GUILayout.Button(L("作成", "Create"), GUILayout.Height(28f)))
             {
                 Bake();
             }
@@ -146,12 +147,12 @@ namespace GalaxyToon.Editor
             Mesh mesh = SourceMesh();
             if (mesh == null)
             {
-                _message = "メッシュが見つかりません。";
+                _message = L("メッシュが見つかりません。", "No mesh found.");
                 return;
             }
             if (_materialIndex >= mesh.subMeshCount)
             {
-                _message = "このマテリアルに対応するサブメッシュがありません。";
+                _message = L("このマテリアルに対応するサブメッシュがありません。", "There is no submesh for this material.");
                 return;
             }
 
@@ -181,17 +182,17 @@ namespace GalaxyToon.Editor
             Material mat = _materialIndex < _target.sharedMaterials.Length ? _target.sharedMaterials[_materialIndex] : null;
             if (_applyToMaterial && mat != null && mat.HasProperty("_ThicknessMap"))
             {
-                Undo.RecordObject(mat, "厚みマップを反映");
+                Undo.RecordObject(mat, L("厚みマップを反映", "Apply Thickness Map"));
                 mat.SetTexture("_ThicknessMap", _preview);
                 mat.SetFloat("_UseSss", 1f);
                 GalaxyToonGUI.Apply(mat);
                 EditorUtility.SetDirty(mat);
                 AssetDatabase.SaveAssets();
-                _message = $"作りました: {_savePath}\n「{mat.name}」の SSS に反映しました。";
+                _message = L($"作りました: {_savePath}\n「{mat.name}」の SSS に反映しました。", $"Created: {_savePath}\nApplied to the SSS of \"{mat.name}\".");
             }
             else
             {
-                _message = $"作りました: {_savePath}";
+                _message = L($"作りました: {_savePath}", $"Created: {_savePath}");
             }
         }
     }
