@@ -18,7 +18,7 @@ Basic settings per body part. Start character materials here.
 |---|---|
 | Skin | Soft single shadow (reddish), weak rim, thin outline |
 | Face | Same colors as skin, removes small shadows on the face (Flatten Face Shading 0.8). Add `GalaxyToonFace` to the character to follow the head direction |
-| Hair | Crisp two-step shadow, angel-ring-like highlight, thin rim, outline |
+| Hair | Crisp two-step shadow, an angel ring along the strands, thin rim, outline. If the ring runs vertically, switch the anisotropic highlight direction |
 | Clothes | Cloth-like two-step shadow, thin rim, outline. No gloss |
 | Metal | Strong highlight and rim, dark shadow. Put a metal sphere texture in MatCap to look even more metallic |
 | Face Parts | Eyes, teeth, tongue, eyelashes, etc. Almost no shadow and no outline |

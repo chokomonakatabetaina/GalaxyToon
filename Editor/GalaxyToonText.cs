@@ -20,6 +20,9 @@ namespace GalaxyToon.Editor
         /// <summary>GUI の文字: 日本語と英語を並べて書き、選んでいる方を返す。</summary>
         public static string L(string ja, string en) => English ? en : ja;
 
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void ShareLanguage() => GalaxyToonConvert.Localize = L;
+
         /// <summary>シェーダの項目名。英語の表に無ければ displayName(日本語)のまま。</summary>
         public static string Property(MaterialProperty p) =>
             English && PropertyEn.TryGetValue(p.name, out string en) ? en : p.displayName;
@@ -203,6 +206,10 @@ namespace GalaxyToon.Editor
                 { "_BlushSize", "Blush Size (UV)" },
                 { "_BlushSoft", "Blush Softness" },
                 { "_BlushLines", "Blush Lines (diagonal hatching)" },
+                { "_FaceGloom", "Face Gloom (darkens from the forehead down; needs GalaxyToonFace)" },
+                { "_FaceGloomColor", "Face Gloom Color (A = density; multiplied with the base color)" },
+                { "_FaceGloomTop", "Face Gloom Darkest Height (cm above the head center)" },
+                { "_FaceGloomBottom", "Face Gloom Fade-Out Height (cm)" },
                 { "_HairSway", "Hair Sway (add GalaxyToonHairSway to the character)" },
                 { "_TipColor", "Tip Color (A = strength)" },
                 { "_TipAxis", "Tip Direction" },
@@ -246,6 +253,7 @@ namespace GalaxyToon.Editor
                 { "_RimShadeFade", "Hide Rim in Shadow" },
                 { "_RimLightAlign", "Align Rim to Light Direction (-1 = shadow side, 0 = all around, 1 = lit side only)" },
                 { "_RimOppositeColor", "Opposite (Shadow-Side) Rim Color (A = strength; secondary bounce rim)" },
+                { "_RimScreenDir", "Push Rim Toward Screen Direction (XY = right / up; length 1 = that side only)" },
                 { "_DepthRim", "Depth Rim (light only the silhouette)" },
                 { "_RimDepthWidth", "Depth Rim Width (cm)" },
                 { "_RimDepthThreshold", "Depth Rim Depth Threshold (m)" },
@@ -355,6 +363,10 @@ namespace GalaxyToon.Editor
                 { "_OutlineColorTrace", "Color Trace (saturated, slightly darker base color for anime line art)" },
                 { "_OutlineZOffset", "Outline Z Offset (cm; pushes lines back to hide inner nose/collar lines)" },
                 { "_OutlineLit", "Match Outline to Light Brightness" },
+                { "_OutlineGlowColor", "Outline Glow Color (A = strength; glows regardless of lights)" },
+                { "_OutlineGlowFlow", "Outline Glow Streaks (0 = even glow, 1 = streaks only)" },
+                { "_OutlineGlowScale", "Outline Glow Streak Density (per meter)" },
+                { "_OutlineGlowSpeed", "Outline Glow Flow Speed (m/s upward; negative = downward)" },
                 { "_OutlineNearClamp", "Thinner When Close" },
                 { "_AnimeOutlinePixel", "Constant Screen-Space Outline Width (anime lines; 1 = no thinning with distance)" },
                 { "_OutlineCenterBoost", "Thicker Outline Toward Screen Center (extra width at the center; 0 = off)" },
@@ -397,7 +409,7 @@ namespace GalaxyToon.Editor
             // キャラ
             { "肌", ("Skin", "Soft single shadow (reddish), weak rim, thin outline.") },
             { "顔", ("Face", "Same colors as skin, removes small shadows on the face (Flatten Face Shading 0.8). Add GalaxyToonFace to the character to follow the head direction.") },
-            { "髪", ("Hair", "Crisp two-step shadow, highlight (angel-ring-like gloss), thin rim, outline. To make bangs see-through, add it to the character from the menu Tools/GalaxyToon/前髪を透過する (see-through bangs).") },
+            { "髪", ("Hair", "Crisp two-step shadow, an angel ring along the strands, thin rim, outline. If the ring runs vertically, switch the anisotropic highlight direction. To make bangs see-through, add it to the character from the menu Tools/GalaxyToon/前髪を透過する (see-through bangs).") },
             { "服", ("Clothes", "Cloth-like two-step shadow, thin rim, outline. No gloss.") },
             { "金属", ("Metal", "Strong highlight and rim, dark shadow. Put a metal sphere texture in MatCap to look even more metallic.") },
             { "顔パーツ", ("Face Parts", "Eyes, teeth, tongue, eyelashes, etc. Almost no shadow and no outline.") },

@@ -120,7 +120,7 @@ namespace GalaxyToon.Tests
 
         private static IEnumerable<string> PresetNames()
         {
-            foreach (FieldInfo f in typeof(GalaxyToonGUI).GetFields(BindingFlags.NonPublic | BindingFlags.Static))
+            foreach (FieldInfo f in typeof(GalaxyToonMaterial).GetFields(BindingFlags.Public | BindingFlags.Static))
             {
                 if (!f.FieldType.IsArray || f.FieldType.GetElementType()?.Name != "Preset") continue;
                 foreach (object p in (Array)f.GetValue(null)) yield return (string)p.GetType().GetField("Name").GetValue(p);
@@ -138,7 +138,7 @@ namespace GalaxyToon.Tests
                 Assert.IsTrue(GalaxyToonGUI.ApplyPreset(m, n), n);
             }
             // プリセットが書く項目は、すべてシェーダーにある(打ち間違い・消した項目が残っていない)
-            foreach (FieldInfo f in typeof(GalaxyToonGUI).GetFields(BindingFlags.NonPublic | BindingFlags.Static))
+            foreach (FieldInfo f in typeof(GalaxyToonMaterial).GetFields(BindingFlags.Public | BindingFlags.Static))
             {
                 if (!f.FieldType.IsArray || f.FieldType.GetElementType()?.Name != "Preset") continue;
                 foreach (object p in (Array)f.GetValue(null))
@@ -527,14 +527,14 @@ namespace GalaxyToon.Tests
         [Test]
         public void Migrator_DetectsShadersAndGuessesParts()
         {
-            Assert.AreEqual(GalaxyToonMigrator.SourceKind.MToon, GalaxyToonMigrator.Detect(Source("Hidden/GalaxyToonTests/VRM/MToon", "a")));
-            Assert.AreEqual(GalaxyToonMigrator.SourceKind.MToon10, GalaxyToonMigrator.Detect(Source("Hidden/GalaxyToonTests/VRM10/MToon10", "a")));
-            Assert.AreEqual(GalaxyToonMigrator.SourceKind.LilToon, GalaxyToonMigrator.Detect(Source("Hidden/GalaxyToonTests/lilToonOutline", "a")));
-            Assert.AreEqual(GalaxyToonMigrator.SourceKind.Uts, GalaxyToonMigrator.Detect(Source("Hidden/GalaxyToonTests/UniversalToon", "a")));
-            Assert.AreEqual(GalaxyToonMigrator.SourceKind.UrpLit, GalaxyToonMigrator.Detect(Source("Universal Render Pipeline/Lit", "a")));
-            Assert.AreEqual(GalaxyToonMigrator.SourceKind.UrpUnlit, GalaxyToonMigrator.Detect(Source("Universal Render Pipeline/Unlit", "a")));
-            Assert.AreEqual(GalaxyToonMigrator.SourceKind.GalaxyToon, GalaxyToonMigrator.Detect(NewToon()));
-            Assert.AreEqual(GalaxyToonMigrator.SourceKind.Generic, GalaxyToonMigrator.Detect(Source("Sprites/Default", "a")));
+            Assert.AreEqual(GalaxyToonConvert.SourceKind.MToon, GalaxyToonMigrator.Detect(Source("Hidden/GalaxyToonTests/VRM/MToon", "a")));
+            Assert.AreEqual(GalaxyToonConvert.SourceKind.MToon10, GalaxyToonMigrator.Detect(Source("Hidden/GalaxyToonTests/VRM10/MToon10", "a")));
+            Assert.AreEqual(GalaxyToonConvert.SourceKind.LilToon, GalaxyToonMigrator.Detect(Source("Hidden/GalaxyToonTests/lilToonOutline", "a")));
+            Assert.AreEqual(GalaxyToonConvert.SourceKind.Uts, GalaxyToonMigrator.Detect(Source("Hidden/GalaxyToonTests/UniversalToon", "a")));
+            Assert.AreEqual(GalaxyToonConvert.SourceKind.UrpLit, GalaxyToonMigrator.Detect(Source("Universal Render Pipeline/Lit", "a")));
+            Assert.AreEqual(GalaxyToonConvert.SourceKind.UrpUnlit, GalaxyToonMigrator.Detect(Source("Universal Render Pipeline/Unlit", "a")));
+            Assert.AreEqual(GalaxyToonConvert.SourceKind.GalaxyToon, GalaxyToonMigrator.Detect(NewToon()));
+            Assert.AreEqual(GalaxyToonConvert.SourceKind.Generic, GalaxyToonMigrator.Detect(Source("Sprites/Default", "a")));
             var parts = new Dictionary<string, int>
             {
                 { "N00_000_00_Face_00_SKIN (Instance)", 2 }, { "Body_00_SKIN", 1 }, { "HairBack_00_HAIR", 3 }, { "Tops_01_CLOTH", 4 },
@@ -554,20 +554,21 @@ namespace GalaxyToon.Tests
             mt.SetFloat("_OutlineWidthMode", 2f); mt.SetFloat("_OutlineWidth", 0.3f);
             mt.SetFloat("_BlendMode", 1f); mt.SetColor("_RimColor", Color.red);
             mt.SetTexture("_ShadeTexture", Texture2D.blackTexture); mt.SetTexture("_MainTex", Texture2D.whiteTexture);
-            Material d = Keep(GalaxyToonMigrator.Convert(mt, GalaxyToonMigrator.SourceKind.MToon, "髪", true, notes));
+            Material d = Keep(GalaxyToonMigrator.Convert(mt, GalaxyToonConvert.SourceKind.MToon, "髪", true, notes));
             Assert.AreEqual(Toon, d.shader);
-            Assert.AreEqual(0.5f, d.GetColor("_Shade1Tint").r, 1e-3f);
+            Assert.AreEqual(0.4f, d.GetColor("_Shade1Tint").r, 1e-3f); // 影テクスチャがあるので、影色そのまま(地の色で割らない)
             Assert.AreEqual(0.3f, d.GetFloat("_OutlineWidth"), 1e-4f);
             Assert.AreEqual(1f, d.GetFloat("_AnimeOutlinePixel"), "画面の太さ");
             Assert.AreEqual(1f, d.GetFloat("_RenderMode"), "切り抜き");
             Assert.AreEqual(1f, d.GetFloat("_HairShadowCast"), "髪は髪の影を落とす");
-            Assert.That(notes.Count >= 2, "写せない物のメモ");
+            Assert.AreEqual(Texture2D.blackTexture, d.GetTexture("_ShadeMap"), "影テクスチャを写す");
+            Assert.That(notes.Count >= 1, "写せない物のメモ");
             // MToon 1.0: 輪郭線は m → cm、両面、描画順のずらし
             Material m10 = Source("Hidden/GalaxyToonTests/VRM10/MToon10", "Face_00_SKIN (Instance)");
             m10.SetFloat("_OutlineWidthMode", 1f); m10.SetFloat("_OutlineWidth", 0.002f); m10.SetFloat("_AlphaMode", 2f);
             m10.SetFloat("_DoubleSided", 1f); m10.SetFloat("_RenderQueueOffset", -6f);
             m10.SetTexture("_MatcapTex", Keep(Solid(64, 64, Color.white)));
-            d = Keep(GalaxyToonMigrator.Convert(m10, GalaxyToonMigrator.SourceKind.MToon10, "顔", true, notes));
+            d = Keep(GalaxyToonMigrator.Convert(m10, GalaxyToonConvert.SourceKind.MToon10, "顔", true, notes));
             Assert.AreEqual("Face_00_SKIN", d.name, "(Instance) を外す");
             Assert.AreEqual(0.2f, d.GetFloat("_OutlineWidth"), 1e-4f);
             Assert.AreEqual(2f, d.GetFloat("_RenderMode"));
@@ -577,48 +578,48 @@ namespace GalaxyToon.Tests
             Assert.Greater(d.GetFloat("_HairShadowReceive"), 0f, "顔は髪の影を受ける");
             // 小さなダミーのマットキャップは写さない
             m10.SetTexture("_MatcapTex", Keep(Solid(8, 8, Color.white)));
-            Assert.IsNull(Keep(GalaxyToonMigrator.Convert(m10, GalaxyToonMigrator.SourceKind.MToon10, "", false, notes)).GetTexture("_MatCapTex"));
+            Assert.IsNull(Keep(GalaxyToonMigrator.Convert(m10, GalaxyToonConvert.SourceKind.MToon10, "", false, notes)).GetTexture("_MatCapTex"));
             // lilToon: 同じ意味の項目を GalaxyToon の名前へ
             Material lil = Source("Hidden/GalaxyToonTests/lilToonOutline", "Tops_01_CLOTH");
             lil.SetFloat("_UseShadow", 1f); lil.SetFloat("_ShadowBorder", 0.4f); lil.SetFloat("_UseRim", 1f); lil.SetColor("_RimColor", Color.green);
             lil.SetFloat("_UseEmission", 1f); lil.SetColor("_EmissionColor", Color.blue); lil.SetFloat("_TransparentMode", 4f);
-            d = Keep(GalaxyToonMigrator.Convert(lil, GalaxyToonMigrator.SourceKind.LilToon, "服", false, notes));
+            d = Keep(GalaxyToonMigrator.Convert(lil, GalaxyToonConvert.SourceKind.LilToon, "服", false, notes));
             Assert.AreEqual(0.4f, d.GetFloat("_Shade1Edge"), 1e-4f);
             Assert.AreEqual(Color.green, d.GetColor("_RimColor"));
             Assert.AreEqual(0.08f, d.GetFloat("_OutlineWidth"), 1e-4f, "Outline のシェーダーは輪郭線を写す");
             Assert.AreEqual(2f, d.GetFloat("_RenderMode"));
             lil.SetFloat("_UseShadow", 0f);
-            Assert.AreEqual(0f, Keep(GalaxyToonMigrator.Convert(lil, GalaxyToonMigrator.SourceKind.LilToon, "", false, notes)).GetColor("_Shade1Tint").a, "影を使わない");
+            Assert.AreEqual(0f, Keep(GalaxyToonMigrator.Convert(lil, GalaxyToonConvert.SourceKind.LilToon, "", false, notes)).GetColor("_Shade1Tint").a, "影を使わない");
             // UTS: 1 影・2 影、輪郭線は 0.001m → cm
             Material uts = Source("Hidden/GalaxyToonTests/UniversalToon", "Body_SKIN");
             uts.SetFloat("_Outline_Width", 2f); uts.SetFloat("_RimLight", 1f); uts.SetFloat("_ClippingMode", 1f);
             uts.SetTexture("_1st_ShadeMap", Texture2D.blackTexture); uts.SetTexture("_MainTex", Texture2D.whiteTexture);
-            d = Keep(GalaxyToonMigrator.Convert(uts, GalaxyToonMigrator.SourceKind.Uts, "肌", false, notes));
+            d = Keep(GalaxyToonMigrator.Convert(uts, GalaxyToonConvert.SourceKind.Uts, "肌", false, notes));
             Assert.AreEqual(0.2f, d.GetFloat("_OutlineWidth"), 1e-4f);
             Assert.AreEqual(1f, d.GetFloat("_RenderMode"));
             Assert.AreEqual(1f, d.GetColor("_Shade2Tint").a);
             // URP Lit / Unlit / その他
             Material lit = Source("Universal Render Pipeline/Lit", "Crate");
             lit.SetFloat("_Smoothness", 0.7f); lit.SetFloat("_Surface", 1f); lit.EnableKeyword("_EMISSION"); lit.SetColor("_EmissionColor", Color.red);
-            d = Keep(GalaxyToonMigrator.Convert(lit, GalaxyToonMigrator.SourceKind.UrpLit, "", false, notes));
+            d = Keep(GalaxyToonMigrator.Convert(lit, GalaxyToonConvert.SourceKind.UrpLit, "", false, notes));
             Assert.AreEqual(0.7f, d.GetFloat("_Smoothness"), 1e-4f, "プリセットなしは、つやを写す");
             Assert.AreEqual(2f, d.GetFloat("_RenderMode"));
             Assert.AreEqual(Color.red, d.GetColor("_EmissionColor"));
-            d = Keep(GalaxyToonMigrator.Convert(lit, GalaxyToonMigrator.SourceKind.UrpLit, "肌", false, notes));
+            d = Keep(GalaxyToonMigrator.Convert(lit, GalaxyToonConvert.SourceKind.UrpLit, "肌", false, notes));
             Assert.AreEqual(0f, d.GetFloat("_Smoothness"), "キャラのプリセットのときは、URP Lit の既定のつやを写さない");
-            d = Keep(GalaxyToonMigrator.Convert(Source("Universal Render Pipeline/Unlit", "Sign"), GalaxyToonMigrator.SourceKind.UrpUnlit, "", false, notes));
+            d = Keep(GalaxyToonMigrator.Convert(Source("Universal Render Pipeline/Unlit", "Sign"), GalaxyToonConvert.SourceKind.UrpUnlit, "", false, notes));
             Assert.AreEqual(1f, d.GetFloat("_LightFloor"));
             var standard = Shader.Find("Standard");
             if (standard != null)
             {
                 Material st = Keep(new Material(standard) { name = "Std" });
                 st.SetFloat("_Mode", 1f);
-                Assert.AreEqual(1f, Keep(GalaxyToonMigrator.Convert(st, GalaxyToonMigrator.SourceKind.Standard, "", false, notes)).GetFloat("_RenderMode"));
+                Assert.AreEqual(1f, Keep(GalaxyToonMigrator.Convert(st, GalaxyToonConvert.SourceKind.Standard, "", false, notes)).GetFloat("_RenderMode"));
             }
             notes.Clear();
             Material sprite = Source("Sprites/Default", "Sprite");
             sprite.renderQueue = 3000;
-            d = Keep(GalaxyToonMigrator.Convert(sprite, GalaxyToonMigrator.SourceKind.Generic, "", false, notes));
+            d = Keep(GalaxyToonMigrator.Convert(sprite, GalaxyToonConvert.SourceKind.Generic, "", false, notes));
             Assert.AreEqual(2f, d.GetFloat("_RenderMode"));
             Assert.AreEqual(1, notes.Count);
         }
@@ -841,15 +842,15 @@ namespace GalaxyToon.Tests
             // 瞳・頬: 見つかる顔と、見つからない物
             SkinnedMeshRenderer face = Face();
             Selection.objects = new Object[] { face.transform.parent.gameObject };
-            Menu(typeof(GalaxyToonEyeFinder), "FindSelected");
+            Menu(typeof(GalaxyToonEyeFinderMenu), "FindSelected");
             Assert.AreEqual(1f, face.sharedMaterials[0].GetFloat("_UseEye"));
-            Menu(typeof(GalaxyToonEyeFinder), "FindCheeksSelected");
+            Menu(typeof(GalaxyToonEyeFinderMenu), "FindCheeksSelected");
             Assert.AreNotEqual(Vector4.zero, face.sharedMaterials[0].GetVector("_BlushUV"));
             Selection.objects = new Object[] { Keep(new GameObject("Nothing")) };
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("瞳"));
-            Menu(typeof(GalaxyToonEyeFinder), "FindSelected");
+            Menu(typeof(GalaxyToonEyeFinderMenu), "FindSelected");
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("頬"));
-            Menu(typeof(GalaxyToonEyeFinder), "FindCheeksSelected");
+            Menu(typeof(GalaxyToonEyeFinderMenu), "FindCheeksSelected");
 
             // ランプのひな形: 選んだフォルダに作る
             Selection.activeObject = AssetDatabase.LoadAssetAtPath<Object>(Temp);
@@ -927,7 +928,7 @@ namespace GalaxyToon.Tests
         public void Migrator_NamesEveryKind()
         {
             MethodInfo kindName = typeof(GalaxyToonMigrator).GetMethod("KindName", BindingFlags.NonPublic | BindingFlags.Static);
-            foreach (object kind in Enum.GetValues(typeof(GalaxyToonMigrator.SourceKind)))
+            foreach (object kind in Enum.GetValues(typeof(GalaxyToonConvert.SourceKind)))
                 Assert.IsFalse(string.IsNullOrEmpty((string)kindName.Invoke(null, new[] { kind })), kind.ToString());
         }
 

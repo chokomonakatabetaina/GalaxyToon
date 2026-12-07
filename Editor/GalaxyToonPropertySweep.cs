@@ -30,7 +30,7 @@ namespace GalaxyToon.Editor
             "_GlitterShadeMask",                            // ラメは光の側でしか光らないので、単体の球では影の側に出ない
             "_OutlineVertexColor", "_OutlineVertexAlpha", "_VertexColorShadow", // 頂点カラーのあるメッシュが要る(球は白=変化なし)
             "_ReceiveShadowOffset",                          // 他の物が落とす影(シャドウマップ)が要る
-            "_OutlineBoilFps", "_EmissionHueSpeed",          // 時間で動く(同じ時刻の 2 枚では比べられない)
+            "_OutlineBoilFps", "_EmissionHueSpeed", "_OutlineGlowSpeed",          // 時間で動く(同じ時刻の 2 枚では比べられない)
             "_MatCapNoRoll",                                 // カメラを傾けたときだけ
             "_OutlineZOffset", "_ZOffsetMask",               // 深度だけ動く(前後に重なる物が要る)
             "_ContactShadow", "_ContactShadowStrength", "_ContactShadowLength",
@@ -314,7 +314,8 @@ namespace GalaxyToon.Editor
             }
             else if (title.StartsWith("顔"))
             {
-                if (p == "_FaceShading" || p == "_FaceSphere") m.SetFloat("_UseFaceSdf", 0f);
+                if (p == "_FaceShading" || p == "_FaceSphere" || p == "_FaceCylinder") m.SetFloat("_UseFaceSdf", 0f);
+                if (p == "_FaceCylinder") { m.SetFloat("_FaceSphere", 1f); m.SetFloat("_FaceShading", 0f); } // 円柱は球の法線だけを変える。平らにすると全面が光の側で見えない
                 m.SetVector("_FaceCenter", new Vector4(origin.x, origin.y + 0.3f, origin.z, 1f));
                 m.SetVector("_FaceForward", new Vector4(0f, 0f, -1f, 0f)); // 顔をカメラ(と光)の側へ向ける
                 m.SetVector("_FaceRight", new Vector4(-1f, 0f, 0f, 0f));
@@ -325,7 +326,18 @@ namespace GalaxyToon.Editor
                 m.SetVector("_EyeRect2", new Vector4(0.05f, 0.3f, 0.25f, 0.7f));
                 m.SetTexture("_BaseMap", checker);
             }
-            else if (title.StartsWith("頬染め")) m.SetVector("_BlushUV", new Vector4(0.45f, 0.5f, 0.7f, 0.5f));
+            else if (title.StartsWith("頬染め"))
+            {
+                m.SetVector("_BlushUV", new Vector4(0.45f, 0.5f, 0.7f, 0.5f));
+                if (p.StartsWith("_FaceGloom"))
+                {
+                    // 顔のかげりは、GalaxyToonFace が入れる頭の中心・向きが要る
+                    m.SetVector("_FaceCenter", new Vector4(origin.x, origin.y, origin.z, 1f));
+                    m.SetVector("_FaceForward", new Vector4(0f, 0f, -1f, 0f));
+                    m.SetVector("_FaceRight", new Vector4(-1f, 0f, 0f, 0f));
+                    if (p != "_FaceGloom") m.SetFloat("_FaceGloom", 1f);
+                }
+            }
             else if (title.StartsWith("網タイツ")) m.SetTexture("_BaseMap", checker);
             else if (title.StartsWith("ハイライト"))
             {
