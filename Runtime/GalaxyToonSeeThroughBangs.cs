@@ -38,6 +38,9 @@ namespace GalaxyToon
         private static readonly int LocalRegionId = Shader.PropertyToID("_BangRegion");
         private readonly List<(SkinnedMeshRenderer source, SkinnedMeshRenderer copy)> copies = new List<(SkinnedMeshRenderer, SkinnedMeshRenderer)>();
         private readonly List<Material> created = new List<Material>();
+        private readonly List<Material> tipMaterials = new List<Material>();
+        private readonly Dictionary<SkinnedMeshRenderer, Mesh> checkedSources = new Dictionary<SkinnedMeshRenderer, Mesh>();
+        private float nextCheck;
         private readonly List<Mesh> createdMeshes = new List<Mesh>();
         private Transform head;
         private Vector3 upInHead, forwardInHead;
@@ -62,10 +65,16 @@ namespace GalaxyToon
             Vector3 eyePos = eye != null ? eye.position : FindEyeBones(head, out Vector3 avg) ? avg : head.position + transform.up * 0.07f + transform.forward * 0.06f;
             eyeHeight = Vector3.Dot(eyePos - head.position, transform.up);
             eyeForward = Vector3.Dot(eyePos - head.position, transform.forward);
+            BuildCopies();
+        }
 
+        /// <summary>前髪のある髪のレンダラーごとに、前髪の範囲を捨てる不透明側と、前髪だけの半透明の複製を作る。</summary>
+        private void BuildCopies()
+        {
             foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                if (r.sharedMesh == null) continue;
+                if (r.sharedMesh == null || r.name.EndsWith(" (Bangs Tips)")) continue;
+                checkedSources[r] = r.sharedMesh;
                 var mats = r.sharedMaterials;
                 var subs = new List<int>();
                 var depthMats = new List<Material>();
@@ -88,7 +97,7 @@ namespace GalaxyToon
                     depth.SetFloat("_DstBlend", (float)BlendMode.One);
                     if (depth.HasProperty("_OutlineWidth")) depth.SetFloat("_OutlineWidth", 0f);
                     depth.renderQueue = TipsQueue;
-                    subs.Add(i); depthMats.Add(depth); tipMats.Add(tips);
+                    subs.Add(i); depthMats.Add(depth); tipMats.Add(tips); tipMaterials.Add(tips);
                 }
                 if (subs.Count == 0) continue;
                 Mesh bangs = ExtractBangs(r, subs);
@@ -99,6 +108,32 @@ namespace GalaxyToon
                 depthMats.AddRange(tipMats);
                 copies.Add((r, CopyRenderer(r, r.name + " (Bangs Tips)", bangs, depthMats.ToArray())));
             }
+        }
+
+        /// <summary>
+        /// 付けたあとで髪が作り直された(レンダラーが消えた・メッシュが替わった・髪が増えた)か。
+        /// 作り直されると、複製は古いまま(または消えて)、新しい髪には「前髪の範囲を捨てる」マテリアルだけが残って前髪が四角く抜ける。
+        /// </summary>
+        private bool HairChanged()
+        {
+            foreach (var pair in checkedSources) if (pair.Key == null || pair.Key.sharedMesh != pair.Value) return true;
+            foreach (var (source, copy) in copies) if (source == null || copy == null) return true;
+            foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (r.sharedMesh == null || r.name.EndsWith(" (Bangs Tips)") || checkedSources.ContainsKey(r)) continue;
+                foreach (var m in r.sharedMaterials)
+                    if (m != null && m.name.ToLowerInvariant().Contains(hairMaterialKeyword) && m.HasProperty("_BangFadeMode")) return true;
+            }
+            return false;
+        }
+
+        private void RebuildCopies()
+        {
+            foreach (var (_, copy) in copies) if (copy != null) Destroy(copy.gameObject);
+            copies.Clear();
+            checkedSources.Clear();
+            tipMaterials.Clear();
+            BuildCopies();
         }
 
         /// <summary>今の姿勢で、前髪の範囲(顔の前・生え際より下・左右の幅の内側。少し余裕をもたせる)に頂点がかかる三角形だけを集めたメッシュ。
@@ -237,6 +272,11 @@ namespace GalaxyToon
         private void LateUpdate()
         {
             if (head == null) return;
+            if (Time.unscaledTime >= nextCheck)
+            {
+                nextCheck = Time.unscaledTime + 0.5f;
+                if (HairChanged()) RebuildCopies();
+            }
             Vector3 up = head.rotation * upInHead, forward = head.rotation * forwardInHead;
             float activeFlag = copies.Count > 0 ? 1f : 0f;
             var centerVec = new Vector4(head.position.x, head.position.y, head.position.z, activeFlag);
@@ -244,6 +284,7 @@ namespace GalaxyToon
             float fadeStart = Mathf.Lerp(top, tip, opaquePortion); // 付け根から opaquePortion までは透けない
             var rangeVec = new Vector4(fadeStart, tip, halfWidth, eyeForward - 0.01f);
             var regionVec = new Vector4(top, 0f, 0f, 0f);
+            foreach (var m in tipMaterials) if (m != null) m.SetFloat("_BangFadeStrength", strength); // あとから変えた強さも効かせる
             // 後方互換のためグローバルにも入れつつ、各キャラの Renderer ごとに MaterialPropertyBlock で個別に渡す(複数キャラ対応)
             Shader.SetGlobalVector(CenterId, centerVec);
             Shader.SetGlobalVector(UpId, up);
