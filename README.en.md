@@ -9,7 +9,7 @@ A toon shader for URP. Besides stepped shadows, rim light, MatCap, and outlines,
 ### What makes GalaxyToon different
 
 - **One shader for a whole character**: face (SDF shadow that follows the head, nose line), eyes (parallax, teary, sparkle), hair (two angel rings, hair shadow on the face, tip color), skin (blush at the terminator, backlight translucency) and clothes (latex, stockings, metal) without switching shaders.
-- **Unused features cost nothing**: every feature is a keyword, so unused ones are compiled out. A profiling tool measures each feature one by one.
+- **Unused features cost nothing**: every feature is a keyword, and unused ones are skipped. Since 1.0.3 the switches are dynamic branches, so adding features does not add compile waits, and switching features in a built app never makes the material disappear. A profiling tool measures each feature one by one.
 - **Migrate as-is**: MToon (VRM), lilToon, UTS and URP Lit characters are converted together with face, eyes, outline and hair-shadow setup.
 - **Effects that run in the game**: wet, sweat, rain, tears, sticky strings, teleport and GPU soft-touch skin (up to 32 contacts) are driven from scripts.
 - **Japanese Inspector with presets**: pick a body part (skin, face, hair, clothes, metal) to load fitting values; switch to English at any time.
@@ -76,7 +76,7 @@ The assemblies reference only URP.
 2. Pick a body part (skin, face, hair, clothes, metal, ...) from **Presets** in the Inspector to fill in suitable values at once.
 3. Open the section of each feature you want and adjust its values. Sections whose feature is active are marked **● In use**.
 
-- Shader keywords are switched automatically by the Inspector based on the values. If you change values from a script, call `GalaxyToon.Editor.GalaxyToonGUI.Apply(material)`.
+- Shader keywords are switched automatically by the Inspector based on the values. If you change values from a script, call `GalaxyToon.GalaxyToonMaterial.Apply(material)` (since 1.0.3 it also works in a built app).
 - Switch the Inspector between 日本語 / English with the dropdown at the top left.
 - `Ctrl+Shift+T` temporarily draws every material with URP Lit for comparison (materials are not changed).
 
@@ -176,6 +176,7 @@ Found under `Tools > GalaxyToon`.
 | 厚みマップを作る (Create Thickness Map) | Builds the SSS (skin translucency) thickness mask from the mesh shape |
 | 開発用 > 全パラメータ・ライト反映フルテスト実行 / 全項目の総当たりテスト (Developer > Full Test / Property Sweep) | Checks automatically that every feature and property affects the image (for shader modifications) |
 | 全マテリアルの機能を整理 (Clean Up All Materials) | Removes keywords of features that have no effect |
+| 前の版のマテリアルを直す (Fix Materials from Older Versions) | Moves values saved under old property names to the current names |
 | 使っている機能の一覧 (Feature Usage Report) | Prints feature combinations and counts of all materials to the Console |
 | 負荷を測る (Measure Performance) | Turns features off one at a time in the playing scene and measures GPU / CPU time |
 | シェーダー OFF (Shader OFF) | Same as `Ctrl+Shift+T` |

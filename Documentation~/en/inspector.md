@@ -127,4 +127,4 @@ GalaxyToon strips unused features from the shader so they are neither computed n
 
 Setting the outline width to 0 stops drawing the outline entirely.
 
-Keywords are not switched automatically when you change material values from a script. Run **全マテリアルの機能を整理** (Clean Up All Materials) from [Editor Tools](editor-tools.md) to fix the keywords of all materials to match their values.
+Keywords are not switched automatically when you change material values from a script. Call `GalaxyToon.GalaxyToonMaterial.Apply(material)` from the script, or run **全マテリアルの機能を整理** (Clean Up All Materials) from [Editor Tools](editor-tools.md) to fix the keywords of all materials to match their values.

@@ -30,6 +30,7 @@ Section **Basic (Color / Normal)**: base color and surface bumps.
 | Occlusion Strength | How strongly the AO map applies |
 | Crevice AO | Uses the camera depth texture to darken the inside of crevices and overlaps. Follows the pose and camera (needs **Depth Texture** in the URP Asset) |
 | Crevice Strength / Radius | Effect strength and search radius (cm) |
+| Lite Toon Mode | When ON, only color, shadow, face, eye, rim, highlight, emission, and outline are computed. Other features are skipped even if their values are set (for distant characters or crowds; added in 1.0.3) |
 
 > If you have no normal map, create one from the main texture with **Tools > GalaxyToon > ノーマルマップを作る** (Create Normal Map).
 

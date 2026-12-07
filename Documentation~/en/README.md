@@ -35,3 +35,15 @@ Setting names are written as they appear when the Inspector language is set to *
 ## Editor Tools
 
 - [Editor Tools](editor-tools.md) — every tool in the `Tools > GalaxyToon` menu (migrating from other shaders, finding eyes and cheeks, SDF shadow maps, and more)
+
+## Changes in 1.0.3
+
+- **Feature switches are now dynamic branches**: adding features does not add compile waits, and switching features in a built app never makes the material disappear.
+- **Tools usable from a built app**: presets, migration, eye / cheek detection, SDF shadow map, and thickness map logic moved to Runtime → [Editor Tools](editor-tools.md#using-the-tools-from-a-built-app)
+- **Lite Toon Mode** → [Basics, Light, Shadow](shader-basic.md)
+- **Sphere Toward Cylinder / Gaze Offset / Face Gloom** → [Face, Eyes, Hair](shader-face-hair.md)
+- **Push Rim Toward Screen Direction** → [Highlight, Rim, Emission](shader-highlight.md)
+- **Outline Glow** → [Outline, Dissolve, Fade](shader-outline-dissolve.md)
+- **Volume Rim Tint / Lit Tint / Night, Time-of-Day Presets** → [Screen Effects, Audio, Volume](rendering.md)
+- **Migration**: MToon shade textures are copied; the MToon10 shadow border conversion is fixed
+- **See-Through Bangs**: rebuilds when the hair is swapped in Play mode

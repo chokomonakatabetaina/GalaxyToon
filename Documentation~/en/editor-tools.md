@@ -2,13 +2,13 @@
 
 [Documentation index](README.md)
 
-The tools in the **Tools > GalaxyToon** menu. They all run only in the Editor and are not included in builds. Menu items and tool windows are shown in Japanese, so the Japanese label is given with each English name.
+The tools in the **Tools > GalaxyToon** menu. The menus and windows run only in the Editor and are not included in builds (the logic of some tools can also be called from a built app: see [Using the Tools from a Built App](#using-the-tools-from-a-built-app)). Menu items and tool windows are shown in Japanese, so the Japanese label is given with each English name.
 
 | Tool | Menu item | Purpose | File |
 |---|---|---|---|
 | [Migrate to GalaxyToon](#migrate-to-galaxytoon) | GalaxyToon に移行 | Converts MToon, lilToon, UTS, Lit, and other materials | `GalaxyToonMigrator.cs` |
-| [Find Iris Area](#find-iris-area) | 瞳の範囲を探す | Sets the iris UV areas on the face material | `GalaxyToonEyeFinder.cs` |
-| [Find Cheek Positions](#find-cheek-positions) | 頬の位置を探す | Sets the cheek UV positions on the face material | `GalaxyToonEyeFinder.cs` |
+| [Find Iris Area](#find-iris-area) | 瞳の範囲を探す | Sets the iris UV areas on the face material | `GalaxyToonEyeFinderMenu.cs` |
+| [Find Cheek Positions](#find-cheek-positions) | 頬の位置を探す | Sets the cheek UV positions on the face material | `GalaxyToonEyeFinderMenu.cs` |
 | [Create Normal Map](#create-normal-map) | ノーマルマップを作る | Creates a normal map from a texture | `GalaxyToonNormalBaker.cs` |
 | [Bake Smooth Outline Normals](#bake-smooth-outline-normals) | 輪郭線用のなめらか法線を焼く | Keeps outlines from breaking at corners | `GalaxyToonOutlineNormalBaker.cs` |
 | [Create SDF Shadow Map](#create-sdf-shadow-map) | SDF 影マップを作る | Creates SDF shadow maps for the face, hair, or body | `GalaxyToonSdfBaker.cs` |
@@ -19,7 +19,9 @@ The tools in the **Tools > GalaxyToon** menu. They all run only in the Editor an
 | [Enable Hair Shadow](#enable-hair-shadow) | 髪の影を有効にする | Adds the hair shadow feature to the URP Renderers in use | `GalaxyToonTools.cs` |
 | [Enable Volume](#enable-volume) | Volume を有効にする | Adds the Volume feature to the URP Renderers in use | `GalaxyToonTools.cs` |
 | [Clean Up All Materials](#clean-up-all-materials) | 全マテリアルの機能を整理 | Removes keywords of unused features | `GalaxyToonTools.cs` |
+| [Fix Materials from Older Versions](#fix-materials-from-older-versions) | 前の版のマテリアルを直す | Moves values saved under old property names to the current names | `GalaxyToonTools.cs` |
 | [Feature Usage Report](#feature-usage-report) | 使っている機能の一覧 | Prints feature combinations to the Console | `GalaxyToonTools.cs` |
+| [Create Sample Scene](#create-sample-scene) | サンプルシーンを作る | Rebuilds the sample scene with one sphere per feature | `GalaxyToonSampleSceneCreator.cs` |
 | [Shader OFF](#shader-off) | シェーダー OFF | Compares with URP Lit (Ctrl+Shift+T) | `GalaxyToonTools.cs` |
 | [Measure Performance](#measure-performance) | 負荷を測る | Measures frame time per feature | `GalaxyToonPerfSweep.cs` |
 | [Full Parameter and Light Test](#full-parameter-and-light-test) | 全パラメータ・ライト反映フルテスト実行 | Checks that every feature affects the image | `GalaxyToonParameterTest.cs` |
@@ -31,6 +33,8 @@ For the Inspector (`GalaxyToonGUI.cs` / `GalaxyToonText.cs`), see [Inspector](in
 ---
 
 ## Migrate to GalaxyToon
+
+![Migrate to GalaxyToon window](../Images/Tool_Migrate_en.png)
 
 Converts materials from other shaders to `GalaxyShader/Toon` in one go. For a VRM character, select it and run the tool to also set up the face, eyes, outline, and hair shadow.
 
@@ -70,7 +74,8 @@ Converts materials from other shaders to `GalaxyShader/Toon` in one go. For a VR
 | Set Up Hair Shadow | Applies "Cast Hair Shadow" to hair and "Receive Hair Shadow" to the face and irises, and runs [Enable Hair Shadow](#enable-hair-shadow) |
 
 - Everything can be undone with Undo (Ctrl+Z).
-- Anything that cannot be copied (an MToon shade texture that differs from the main texture, screen-space outline width, etc.) is noted in the Console.
+- An MToon shade texture that differs from the main texture is copied as the Shade Color Texture (since 1.0.3). The MToon10 (VRM 1.0) shadow border is converted with the 1.0 formula.
+- Anything that cannot be copied (screen-space outline width, lilToon special render modes, etc.) is noted in the Console.
 - GalaxyToon materials cannot be exported in a VRM file (the VRM spec only allows MToon and a few others). Migration is for characters used inside Unity.
 
 ## Find Iris Area
@@ -110,6 +115,8 @@ Treats front-facing skin vertices slightly below and outside the sclera as cheek
 
 ## Create Normal Map
 
+![Normal map window](../Images/Tool_NormalMap_en.png)
+
 Treats texture brightness as height and creates a normal map. Works with textures that have Read/Write OFF or are compressed.
 
 **How to use**
@@ -133,7 +140,7 @@ Treats texture brightness as height and creates a normal map. Works with texture
 | Max Size (最大サイズ) | Maximum size of the created texture (256–4096) |
 | Save Path (保存先) | PNG save path |
 | Apply to Material (マテリアルに反映) | Assigns the result to the material's **Normal Map** |
-| Normal Strength on Apply (反映時の立体感の強さ) | **Normal Strength** set when applying |
+| Normal Strength (反映時の立体感の強さ) | **Normal Strength** set when applying |
 
 ## Bake Smooth Outline Normals
 
@@ -152,6 +159,8 @@ Averages the normals of vertices at the same position and bakes these smoothed n
 - Running it again re-bakes into the same files.
 
 ## Create SDF Shadow Map
+
+![SDF shadow map window](../Images/Tool_SdfShadowMap_en.png)
 
 Creates an SDF shadow map from the mesh shape. As the light moves from the front to the side, the angle at which each pixel enters shadow is written to R (light from the right) and G (light from the left).
 
@@ -172,6 +181,7 @@ Creates an SDF shadow map from the mesh shape. As the light moves from the front
 | Character Front (キャラの正面) | The direction the face is looking. **自動 (Auto)** uses the front (+Z) of the topmost parent and also corrects FBX axis differences |
 | Smoothness (なめらかさ) | How strongly normals are smoothed. Higher values give larger, simpler shadow shapes |
 | Pull to Head Shape (頭の形へ寄せる) | For face and hair, how strongly the shape is pulled toward a head ellipsoid. 1 = a pure ellipsoid shadow |
+| Cheek Triangle Light (頬の三角ハイライト) | For the Face kind. How strongly a triangle of light is kept high on the shadowed cheek when lit from an angle |
 | Save Path (保存先) | PNG save path |
 | Apply to Material (マテリアルに反映) | Assigns the result to the material's **SDF Face Shadow** and turns it ON |
 
@@ -200,6 +210,8 @@ They are imported without mipmaps or compression so the rows don't bleed into ea
 
 ## Ramp Editor
 
+![Ramp editor window](../Images/Tool_RampEditor_en.png)
+
 A window that edits per-part shadow and highlight ramps as Unity gradients and saves them as PNG. You can see the colors on the material while editing; no image editor is needed.
 
 **How to use**
@@ -219,6 +231,8 @@ A window that edits per-part shadow and highlight ramps as Unity gradients and s
 
 ## Create Thickness Map
 
+![Thickness map window](../Images/Tool_ThicknessMap_en.png)
+
 Builds the "Thickness / SSS Mask" for SSS (skin translucency) from the mesh shape. Areas that are thin from the surface to the opposite side (ears, fingertips, nose tips) become white.
 
 **How to use**
@@ -231,7 +245,7 @@ Builds the "Thickness / SSS Mask" for SSS (skin translucency) from the mesh shap
 | Target Renderer / Material (submesh) | Only the part used by this material |
 | Resolution | Image size |
 | Thin threshold | Areas thinner than this (cm) become white |
-| Minimum for thick areas | Keeps some warm border bleed on thick areas such as cheeks and the torso. 0–0.1 for back-lit ears only |
+| Thick area minimum | Keeps some warm border bleed on thick areas such as cheeks and the torso. 0–0.1 for back-lit ears only |
 | Smoothness | Blurs the thickness between vertices to hide polygon edges |
 | Save path | Where to save the PNG |
 | Apply to material | After creating, assigns it to "Thickness / SSS Mask" and turns SSS on |
@@ -251,6 +265,8 @@ Adds **GalaxyToonSeeThroughBangs** to the root of the selected character. In Pla
 - The character has a Humanoid Animator.
 - The hair material uses `GalaxyShader/Toon` and its name contains `hair`.
 
+If the hair is swapped in Play mode (a renderer is removed, a mesh changes, or hair is added), the component checks every 0.5 seconds and rebuilds. Changing the strength on the component in Play mode also takes effect (since 1.0.3).
+
 ## Enable Hair Shadow
 
 Adds **GalaxyHairShadowFeature** to the URP Renderers used by the project (the renderers of the Graphics default pipeline asset and of each quality level's pipeline asset). Renderers that already have it are left unchanged. The result is printed to the Console.
@@ -266,8 +282,14 @@ Hair shadows also need **GalaxyToonFace** on the character root and the hair / f
 Re-sets the keywords (feature ON/OFF) of every `GalaxyShader/Toon` material in the project to match its values.
 
 - Keywords of features with no effect are removed, so less is computed.
-- Fewer shader combinations go into the build, so builds are smaller and load faster.
 - Run it after changing material values from a script or importing old materials.
+
+## Fix Materials from Older Versions
+
+**Tools > GalaxyToon > 前の版のマテリアルを直す (項目名の変更に合わせる)** (Fix Materials from Older Versions) moves values (colors, numbers, textures) saved under old property names to the current names, for every `GalaxyShader/` material in the project.
+
+- It covers the properties renamed in 1.0.2. Run it if values seem lost on materials made with 1.0.1 or earlier.
+- The number of fixed materials is logged to the Console. Nothing changes if there is nothing to fix.
 - When done, the [Feature Usage Report](#feature-usage-report) is printed to the Console too.
 
 ## Feature Usage Report
@@ -279,6 +301,13 @@ Scans every `GalaxyShader/Toon` material in the project and prints the following
 - How many materials use each feature
 
 If there are too many combinations, aligning the settings of similar materials makes the build smaller.
+
+## Create Sample Scene
+
+**Tools > GalaxyToon > サンプルシーンを作る (機能ごとの球)** (Create Sample Scene) rebuilds the sample scene `GalaxyToon_FeatureSamples.unity` in `Samples/` and its materials.
+
+- If the open scene has unsaved changes, you are asked whether to save first.
+- One labeled sphere per feature is laid out. Use it as a reference for how each feature looks and how it is set up.
 
 ## Shader OFF
 
@@ -324,3 +353,19 @@ Each stage warms up for 1 second and measures for 3 seconds. SetPass calls, draw
 
 - The stencil and properties that need other components (such as the hair shadow Renderer Feature) are skipped.
 - Use it after modifying the shader. It is not needed for everyday work.
+
+## Using the Tools from a Built App
+
+Since 1.0.3 the tool logic lives in Runtime classes, so scripts in a built app can call it too (the editor windows and menus call the same code).
+
+| Class (namespace `GalaxyToon`) | What it does |
+|---|---|
+| `GalaxyToonMaterial.Apply(material)` | Sets keywords, render queue, and pass states to match the values. Call it after changing values from a script |
+| `GalaxyToonMaterial.ApplyPreset(material, "髪")` | Applies a preset by name (returns true if found) |
+| `GalaxyToonConvert.Detect(material)` / `Convert(...)` | Detects another shader's material and creates a `GalaxyShader/Toon` material from it |
+| `GalaxyToonEyeFinder.TryFind(...)` / `TryFindCheeks(...)` | Finds the iris UV areas / cheek UV positions |
+| `GalaxyToonSdf.Bake(...)` | Builds the pixels of an SDF shadow map |
+| `GalaxyToonThickness.Bake(...)` | Builds the pixels of a thickness map |
+
+- The functions that read mesh vertices (eyes, cheeks, SDF, thickness) need meshes imported with **Read/Write** enabled.
+- `GalaxyToon.Editor.GalaxyToonGUI.Apply` / `ApplyPreset` and `GalaxyToonMigrator.Detect` / `Convert` still work. Only the source-kind type moved to `GalaxyToonConvert.SourceKind`.

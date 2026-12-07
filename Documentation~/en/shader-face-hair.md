@@ -22,6 +22,7 @@ Removes small shadows around the nose and cheeks for clean, anime-like face shad
 |---|---|
 | Flatten Face Shading | Bends normals toward the front of the face to remove small shadows (0–1) |
 | Shade Face as a Sphere | Bends normals toward a sphere around the head for round, smooth shading (0–1) |
+| Sphere Toward Cylinder | Removes the vertical part of the sphere normal, moving it toward a cylinder. The face shadow moves less when light comes from above or below (0–1; only with Shade Face as a Sphere; added in 1.0.3) |
 | Use SDF Face Shadow | When ON, the shadow shape for each light angle comes from an SDF shadow map |
 | SDF Face Shadow | The SDF shadow map. R = shadow border with light from the right, G = from the left |
 | SDF Pitch | How much the shadow shape changes when the sun is high or low |
@@ -44,6 +45,8 @@ Section **Eyes (Depth / Highlights / Teary / Sparkle)**. Adds depth, highlights,
 | Use Eye Effects | ON / OFF |
 | Iris 1 Area / Iris 2 Area | UV rectangle containing the iris (XY = bottom-left, ZW = top-right). Effects appear only inside the circle inscribed in this rectangle |
 | Iris Depth | The iris pattern shifts inward with the view angle, so it looks recessed under the cornea |
+| Gaze Offset | Shifts the iris pattern in XY to move the gaze (in units of the iris radius). The iris edge does not move. Set it from a script to move the eyes (added in 1.0.3) |
+| Gaze Offset Limit | Upper limit of the shift (0–1) |
 | Eye Highlight Color | Highlight color. Alpha is strength |
 | Eye Highlight Position | XY = large highlight, ZW = small highlight (-1 to 1; screen right = +X, up = +Y) |
 | Eye Highlight Size | Size of the highlights |

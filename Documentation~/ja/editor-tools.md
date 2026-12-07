@@ -2,13 +2,13 @@
 
 [ドキュメント目次](README.md)
 
-メニュー **Tools > GalaxyToon** にあるツールの説明です。どれもエディタの中だけで動き、ビルドには含まれません。
+メニュー **Tools > GalaxyToon** にあるツールの説明です。メニューと窓はエディタの中だけで動き、ビルドには含まれません(一部のツールの中身は、ビルドしたアプリからも呼べます: [ビルドしたアプリから使う](#ビルドしたアプリから使う))。
 
 | メニュー | 内容 | ファイル |
 |---|---|---|
 | [GalaxyToon に移行](#galaxytoon-に移行) | MToon・lilToon・UTS・Lit などのマテリアルを移す | `GalaxyToonMigrator.cs` |
-| [瞳の範囲を探す](#瞳の範囲を探す) | 顔マテリアルに瞳の UV 範囲を入れる | `GalaxyToonEyeFinder.cs` |
-| [頬の位置を探す](#頬の位置を探す) | 顔マテリアルに頬の UV 位置を入れる | `GalaxyToonEyeFinder.cs` |
+| [瞳の範囲を探す](#瞳の範囲を探す) | 顔マテリアルに瞳の UV 範囲を入れる | `GalaxyToonEyeFinderMenu.cs` |
+| [頬の位置を探す](#頬の位置を探す) | 顔マテリアルに頬の UV 位置を入れる | `GalaxyToonEyeFinderMenu.cs` |
 | [ノーマルマップを作る](#ノーマルマップを作る) | テクスチャからノーマルマップを作る | `GalaxyToonNormalBaker.cs` |
 | [輪郭線用のなめらか法線を焼く](#輪郭線用のなめらか法線を焼く) | 輪郭線が角で割れないようにする | `GalaxyToonOutlineNormalBaker.cs` |
 | [SDF 影マップを作る](#sdf-影マップを作る) | 顔・髪・体の SDF 影マップを作る | `GalaxyToonSdfBaker.cs` |
@@ -19,7 +19,9 @@
 | [髪の影を有効にする](#髪の影を有効にする) | 使っている URP Renderer に髪の影の機能を足す | `GalaxyToonTools.cs` |
 | [Volume を有効にする](#volume-を有効にする) | 使っている URP Renderer に Volume の機能を足す | `GalaxyToonTools.cs` |
 | [全マテリアルの機能を整理](#全マテリアルの機能を整理) | 使っていない機能のキーワードを外す | `GalaxyToonTools.cs` |
+| [前の版のマテリアルを直す](#前の版のマテリアルを直す) | 前の版の項目名で保存された値を、今の項目名へ移す | `GalaxyToonTools.cs` |
 | [使っている機能の一覧](#使っている機能の一覧) | 機能の組み合わせを Console に出す | `GalaxyToonTools.cs` |
+| [サンプルシーンを作る](#サンプルシーンを作る) | 機能ごとの球を並べたサンプルシーンを作り直す | `GalaxyToonSampleSceneCreator.cs` |
 | [シェーダー OFF](#シェーダー-off) | URP Lit で見比べる(Ctrl+Shift+T) | `GalaxyToonTools.cs` |
 | [負荷を測る](#負荷を測る) | 機能ごとのフレーム時間を測る | `GalaxyToonPerfSweep.cs` |
 | [全パラメータ・ライト反映フルテスト](#全パラメータライト反映フルテスト) | 全機能が画面に効くかを自動で確かめる | `GalaxyToonParameterTest.cs` |
@@ -30,6 +32,8 @@ Inspector(`GalaxyToonGUI.cs` / `GalaxyToonText.cs`)については、[Inspector 
 ---
 
 ## GalaxyToon に移行
+
+![「GalaxyToon に移行」の窓](../Images/Tool_Migrate_ja.png)
 
 ほかのシェーダーのマテリアルを、まとめて `GalaxyShader/Toon` に移します。VRM のキャラなら、選んで実行するだけで、顔・瞳・輪郭線・髪の影の設定まで終わります。
 
@@ -69,7 +73,8 @@ Inspector(`GalaxyToonGUI.cs` / `GalaxyToonText.cs`)については、[Inspector 
 | 髪の影を設定する | 髪に「髪の影を落とす」、顔と瞳に「髪の影を受ける」を当て、[髪の影を有効にする](#髪の影を有効にする) を実行します |
 
 - 操作は Undo(Ctrl+Z)で戻せます。
-- 写せないもの(MToon の影テクスチャがメインテクスチャと違う場合、画面基準の輪郭線の太さなど)は、Console にメモが出ます。
+- MToon の影テクスチャがメインテクスチャと違う場合は、「影色テクスチャ」として写します(1.0.3 から)。MToon10(VRM 1.0)の影の境界は、1.0 の式で換算します。
+- 写せないもの(画面基準の輪郭線の太さ、lilToon の特殊な描画モードなど)は、Console にメモが出ます。
 - VRM ファイルとして書き出すと、GalaxyToon のマテリアルは使えません(VRM の規格で使えるのは MToon などだけです)。移行は、Unity の中で使うキャラ向けです。
 
 ## 瞳の範囲を探す
@@ -108,6 +113,8 @@ Inspector(`GalaxyToonGUI.cs` / `GalaxyToonText.cs`)については、[Inspector 
 - 白目(`EyeWhite` / `Sclera`)と肌(`Skin` / `Face`)が、同じ SkinnedMeshRenderer の別サブメッシュであること
 
 ## ノーマルマップを作る
+
+![「ノーマルマップを作る」の窓](../Images/Tool_NormalMap_ja.png)
 
 テクスチャの明るさを高さとみなして、ノーマルマップを作ります。Read/Write が OFF のテクスチャや、圧縮済みのテクスチャでも使えます。
 
@@ -152,6 +159,8 @@ Inspector(`GalaxyToonGUI.cs` / `GalaxyToonText.cs`)については、[Inspector 
 
 ## SDF 影マップを作る
 
+![「SDF 影マップを作る」の窓](../Images/Tool_SdfShadowMap_ja.png)
+
 メッシュの形から SDF 影マップを作ります。光が正面から横へ回っていくとき、各ピクセルが何度で影に入るかを、R(光が右から)と G(光が左から)に書き込みます。
 
 **使い方**
@@ -171,6 +180,7 @@ Inspector(`GalaxyToonGUI.cs` / `GalaxyToonText.cs`)については、[Inspector 
 | キャラの正面 | 顔が向いている向き。「自動」はキャラのいちばん上の親の正面(+Z)を使い、FBX の軸の違いも合わせます |
 | なめらかさ | 法線をなめらかにする強さ。上げるほど影の形が大きく単純になります |
 | 頭の形へ寄せる | 顔・髪で、頭を楕円体とみなした形へ寄せる強さ。1 で完全に楕円体の影 |
+| 頬の三角ハイライト | 種類が顔のとき。斜めから光が当たったとき、影側の頬の高い位置に三角形の光を残す強さ |
 | 保存先 | PNG の保存先 |
 | マテリアルに反映 | 作ったら、マテリアルの「SDF 顔影」に入れて ON にします |
 
@@ -199,6 +209,8 @@ Inspector(`GalaxyToonGUI.cs` / `GalaxyToonText.cs`)については、[Inspector 
 
 ## ランプを編集・作成する
 
+![「ランプを編集・作成する」の窓](../Images/Tool_RampEditor_ja.png)
+
 部位ごとの影ランプ・ハイライトランプを、Unity のグラデーションで編集して PNG に保存するウィンドウです。編集中の色を、マテリアルにそのまま映して確かめられます。画像編集ソフトは要りません。
 
 **使い方**
@@ -217,6 +229,8 @@ Inspector(`GalaxyToonGUI.cs` / `GalaxyToonText.cs`)については、[Inspector 
 | 保存先 (.png) | 保存する場所 |
 
 ## 厚みマップを作る
+
+![「厚みマップを作る」の窓](../Images/Tool_ThicknessMap_ja.png)
 
 SSS(肌の透け)用の「厚み・SSSマスク」を、メッシュの形から作ります。表面から反対側の面までが薄い所(耳・指先・鼻先)ほど白くなります。
 
@@ -250,6 +264,8 @@ SSS(肌の透け)用の「厚み・SSSマスク」を、メッシュの形から
 - Humanoid の Animator があること
 - 髪のマテリアルが `GalaxyShader/Toon` で、名前に `hair` が入っていること
 
+再生中に髪を替えても(レンダラーが消えた・メッシュが替わった・髪が増えた)、0.5 秒ごとに確かめて作り直します。コンポーネントの強さは、再生中に変えても効きます(1.0.3 から)。
+
 ## 髪の影を有効にする
 
 プロジェクトで使っている URP Renderer(Graphics の既定と、各品質レベルのパイプラインアセットの Renderer)に **GalaxyHairShadowFeature** を足します。すでに入っている Renderer には何もしません。結果は Console に出ます。
@@ -265,8 +281,14 @@ SSS(肌の透け)用の「厚み・SSSマスク」を、メッシュの形から
 プロジェクト内の `GalaxyShader/Toon` の全マテリアルについて、値に合わせてキーワード(機能の ON/OFF)を設定し直します。
 
 - 値が効いていない機能のキーワードが外れるので、計算が減ります。
-- ビルドに入るシェーダーの組み合わせも減り、ビルドが小さく、読み込みが速くなります。
 - スクリプトでマテリアルの値を変えたあとや、古いマテリアルを取り込んだあとに実行してください。
+
+## 前の版のマテリアルを直す
+
+**Tools > GalaxyToon > 前の版のマテリアルを直す (項目名の変更に合わせる)** で、プロジェクト内の `GalaxyShader/` の全マテリアルについて、前の版の項目名で保存されていた値(色・数値・テクスチャ)を、今の項目名へ移します。
+
+- 1.0.2 で名前を変えた項目が対象です。1.0.1 以前で作ったマテリアルの値が消えて見えるときに実行してください。
+- 直した数が Console に出ます。直す物が無ければ何も変わりません。
 - 終わると、[使っている機能の一覧](#使っている機能の一覧) も Console に出ます。
 
 ## 使っている機能の一覧
@@ -278,6 +300,13 @@ SSS(肌の透け)用の「厚み・SSSマスク」を、メッシュの形から
 - 機能ごとの使用数
 
 組み合わせの数が多すぎるときは、似たマテリアルの設定をそろえると、ビルドが小さくなります。
+
+## サンプルシーンを作る
+
+**Tools > GalaxyToon > サンプルシーンを作る (機能ごとの球)** で、`Samples/` のサンプルシーン `GalaxyToon_FeatureSamples.unity` と、その中のマテリアルを作り直します。
+
+- 開いているシーンに保存していない変更があると、先に保存するかを聞かれます。
+- 機能ごとに球が 1 つ並び、名前の札が付きます。各機能の見た目と設定値の見本として使えます。
 
 ## シェーダー OFF
 
@@ -323,3 +352,19 @@ GalaxyToon の全マテリアルを、同じテクスチャのまま、URP 標�
 
 - ステンシルと、別の部品(髪の影の Renderer Feature など)が要る項目は対象外です。
 - シェーダーを改造したあとの確認に使います。ふだんの作業では必要ありません。
+
+## ビルドしたアプリから使う
+
+1.0.3 から、ツールの計算は Runtime のクラスに分かれていて、ビルドしたアプリのスクリプトからも呼べます(エディタの窓とメニューは、同じ計算を呼んでいるだけです)。
+
+| クラス(名前空間 `GalaxyToon`) | できること |
+|---|---|
+| `GalaxyToonMaterial.Apply(material)` | 値に合わせて、キーワード・描画順・パスの有効/無効を揃える。値をスクリプトで変えたあとに呼ぶ |
+| `GalaxyToonMaterial.ApplyPreset(material, "髪")` | 名前でプリセットを当てる(見つかれば true) |
+| `GalaxyToonConvert.Detect(material)` / `Convert(...)` | ほかのシェーダーのマテリアルを見分けて、`GalaxyShader/Toon` のマテリアルを作る |
+| `GalaxyToonEyeFinder.TryFind(...)` / `TryFindCheeks(...)` | 瞳の UV 範囲・頬の UV 位置を探す |
+| `GalaxyToonSdf.Bake(...)` | SDF 影マップの画素を作る |
+| `GalaxyToonThickness.Bake(...)` | 厚みマップの画素を作る |
+
+- メッシュの頂点を読む計算(瞳・頬・SDF・厚み)は、モデルの取り込み設定で **Read/Write** をオンにしたメッシュが要ります。
+- `GalaxyToon.Editor.GalaxyToonGUI.Apply` / `ApplyPreset` と `GalaxyToonMigrator.Detect` / `Convert` は、これまでどおり使えます。移行元の種類の型だけ `GalaxyToonConvert.SourceKind` に移りました。
