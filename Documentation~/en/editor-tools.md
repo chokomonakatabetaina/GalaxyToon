@@ -368,4 +368,5 @@ Since 1.0.3 the tool logic lives in Runtime classes, so scripts in a built app c
 | `GalaxyToonThickness.Bake(...)` | Builds the pixels of a thickness map |
 
 - The functions that read mesh vertices (eyes, cheeks, SDF, thickness) need meshes imported with **Read/Write** enabled.
+- In a project that imported the unitypackage over 1.0.2 or earlier, `GalaxyToonEyeFinder.cs` stays in the `Editor` folder and cannot be called from a built app. Move it to `Assets/GalaxyToon/Runtime` (or delete `Assets/GalaxyToon` and import again). If you only use it inside the Editor, it works as it is.
 - `GalaxyToon.Editor.GalaxyToonGUI.Apply` / `ApplyPreset` and `GalaxyToonMigrator.Detect` / `Convert` still work. Only the source-kind type moved to `GalaxyToonConvert.SourceKind`.

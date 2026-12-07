@@ -367,4 +367,5 @@ GalaxyToon の全マテリアルを、同じテクスチャのまま、URP 標�
 | `GalaxyToonThickness.Bake(...)` | 厚みマップの画素を作る |
 
 - メッシュの頂点を読む計算(瞳・頬・SDF・厚み)は、モデルの取り込み設定で **Read/Write** をオンにしたメッシュが要ります。
+- 1.0.2 以前の unitypackage に上書きで取り込んだプロジェクトでは、`GalaxyToonEyeFinder.cs` が `Editor` フォルダに残り、ビルドしたアプリから呼べません。`Assets/GalaxyToon/Runtime` へ移してください(`Assets/GalaxyToon` を消してから取り込み直しても同じです)。エディタの中で使うだけなら、そのままで動きます。
 - `GalaxyToon.Editor.GalaxyToonGUI.Apply` / `ApplyPreset` と `GalaxyToonMigrator.Detect` / `Convert` は、これまでどおり使えます。移行元の種類の型だけ `GalaxyToonConvert.SourceKind` に移りました。
