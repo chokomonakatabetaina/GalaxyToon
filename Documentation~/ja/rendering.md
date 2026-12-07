@@ -71,13 +71,18 @@ Volume の **Add Override > GalaxyToon > Galaxy Toon** で、全キャラのリ�
 | 項目 | 説明 |
 |---|---|
 | Rim | リムの強さの倍率 |
+| Rim Tint | リムに掛ける色(白でそのまま) |
+| Lit Tint | 光の当たる側に掛ける色(白でそのまま) |
 | Shadow Darken | 影の側をさらに暗くする量 |
 | Shadow Tint | 影の側に掛ける色(白でそのまま) |
+| Night | 夜のランプの量。マテリアルの「ランプの上半分を昼・下半分を夜にする」がオンの所だけ変わります |
 | Saturation | 彩度(-1 で灰色、+1 で 2 倍) |
 | Brightness | 明るさ(-1〜+1) |
 | Outline Width | 輪郭線の太さの倍率 |
 
 瞳など、調整を受けたくないマテリアルは、「トゥーンの強化」の **Volume の調整を受ける** をオフにします。
+
+Inspector の上にある **時間帯のプリセット**(標準・朝・昼・夕方・夜・雨)を押すと、光・影・リムの色、夜の量、彩度、明るさがまとめて入ります(輪郭線の太さは変えません)。スクリプトからは `GalaxyToonVolume.ApplyPreset(GalaxyToonTimeOfDay.Sunset)` のように呼べます。
 
 ## Galaxy Audio React(音に反応する)
 

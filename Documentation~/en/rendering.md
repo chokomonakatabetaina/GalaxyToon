@@ -71,13 +71,18 @@ With **Add Override > GalaxyToon > Galaxy Toon** on a Volume, you can change rim
 | Property | Description |
 |---|---|
 | Rim | Rim strength multiplier |
+| Rim Tint | Color multiplied onto the rim (white = unchanged) |
+| Lit Tint | Color multiplied onto the lit side (white = unchanged) |
 | Shadow Darken | Extra darkening on the shadow side |
 | Shadow Tint | Color multiplied onto the shadow side (white = unchanged) |
+| Night | Night ramp amount. Only affects materials with the day/night ramp turned on |
 | Saturation | Saturation (-1 = gray, +1 = double) |
 | Brightness | Brightness (-1 to +1) |
 | Outline Width | Outline width multiplier |
 
 For materials that should not be affected (such as eyes), turn off **Volume Receive** in Toon Plus.
+
+The **Time-of-Day Presets** buttons at the top of the Inspector (Default, Sunrise, Day, Sunset, Night, Rainy) fill in the lit, shadow, and rim colors, night amount, saturation, and brightness at once (outline width is left as is). From a script, call `GalaxyToonVolume.ApplyPreset(GalaxyToonTimeOfDay.Sunset)`.
 
 ## Galaxy Audio React
 
