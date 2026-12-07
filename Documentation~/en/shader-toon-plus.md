@@ -87,6 +87,7 @@ You can give the mesh vertex colors a meaning.
 |---|---|---|
 | Vertex Color Shadow | R | Darker R means more shadow |
 | Vertex Color Bias | G | Gray (0.5) = unchanged. Brighter means less shadow |
+| Use Shadow-Only Normals | (UV7) | Uses normals stored in UV7 of the mesh (tangent space) for the shape of the shadow only. Highlights and rim keep the original normals. Turn it on only for meshes that have normals in UV7 (OFF by default) |
 | Outline Vertex Depth | B | Pushes the outline back to hide inner lines (cm) |
 | Outline Vertex Alpha | A | Multiplies the outline width |
 

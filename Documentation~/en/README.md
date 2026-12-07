@@ -47,3 +47,5 @@ Setting names are written as they appear when the Inspector language is set to *
 - **Volume Rim Tint / Lit Tint / Night, Time-of-Day Presets** → [Screen Effects, Audio, Volume](rendering.md)
 - **Migration**: MToon shade textures are copied; the MToon10 shadow border conversion is fixed
 - **See-Through Bangs**: rebuilds when the hair is swapped in Play mode
+- **English tool windows**: the Normal Map, SDF Shadow Map, Thickness Map, and Ramp Editor windows now follow the English setting. Properties that had no English name in the Inspector now have one
+- **Help**: screenshots of the tool windows → [Editor Tools](editor-tools.md)
