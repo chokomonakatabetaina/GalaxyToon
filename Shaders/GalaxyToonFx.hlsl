@@ -45,11 +45,11 @@ float2 GalaxyHash22(float2 p)
     return frac(sin(p) * 43758.5453);
 }
 
+// セルの乱数。番号を 289 で折り返してから sin に入れる(番号が大きいと sin の精度が足りず乱数が潰れる)
 float GalaxyHash31(float3 p)
 {
-    p = frac(p * 0.1031);
-    p += dot(p, p.yzx + 33.33);
-    return frac((p.x + p.y) * p.z);
+    p -= floor(p / 289.0) * 289.0;
+    return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453);
 }
 
 // 3D の値ノイズ(0〜1)。液体の筋に使う

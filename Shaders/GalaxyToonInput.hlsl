@@ -858,21 +858,10 @@ float3 GalaxyHairSwayPrev(float3 positionWS)
 }
 
 // ---- 色調補正(色相・彩度・明るさ・ガンマ)。テクスチャを描き直さずに色味を変える
-half3 GalaxyRgbToHsv(half3 c)
-{
-    half4 K = half4(0.0h, -1.0h / 3.0h, 2.0h / 3.0h, -1.0h);
-    half4 p = c.g < c.b ? half4(c.bg, K.wz) : half4(c.gb, K.xy);
-    half4 q = c.r < p.x ? half4(p.xyw, c.r) : half4(c.r, p.yzx);
-    half d = q.x - min(q.w, q.y);
-    half e = 1e-5h;
-    return half3(abs(q.z + (q.w - q.y) / (6.0h * d + e)), d / (q.x + e), q.x);
-}
-
-half3 GalaxyHsvToRgb(half3 c)
-{
-    half3 p = abs(frac(c.xxx + half3(0.0h, 2.0h / 3.0h, 1.0h / 3.0h)) * 6.0h - 3.0h);
-    return c.z * lerp(half3(1, 1, 1), saturate(p - 1.0h), c.y);
-}
+// 色の変換は URP の Core(Color.hlsl)の関数を使う
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+half3 GalaxyRgbToHsv(half3 c) { return RgbToHsv(c); }
+half3 GalaxyHsvToRgb(half3 c) { return HsvToRgb(c); }
 
 // アニメ塗りの影色: 地の色の色相を少しずらし、鮮やかにして、暗くする
 half3 GalaxyAnimeShadowColor(half3 c)
