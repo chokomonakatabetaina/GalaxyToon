@@ -23,6 +23,8 @@ Draws back faces pushed out along the normals. Not drawn in **Transparent** rend
 | Color Trace | An illustration-style line color: the base color, more saturated and slightly darker |
 | Outline Z Offset | Pushes lines back to hide inner lines at the nose bridge, mouth, and collar (cm) |
 | Match Outline to Light Brightness | Follows the main light's brightness so lines don't stand out in dark scenes |
+| Outline Glow Color | Makes the line glow (HDR; A is the strength). It ignores light brightness, so it reads as a glowing line with Bloom |
+| Outline Glow Streaks / Density / Flow Speed | 0 = the whole line glows evenly; closer to 1 = only streaks of light flow along the line |
 | Thinner When Close | How much thinner lines get when the camera is closer than 1 m |
 | Constant Screen-Space Outline Width | At 1, lines don't get thinner with distance (anime lines) |
 | Outline Center Boost / Radius | Thicker lines for characters near the screen center |

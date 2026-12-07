@@ -7,7 +7,6 @@
 // - 法線: 網の線の近さ(線のまわりをぼかした値)を「へこみ」とみなし、その傾きで法線を傾ける(光の当たり方で立体に見える)
 // - 色: 網のすぐ際は押されてできる陰で暗く、網目の真ん中は少し明るく(アニメ塗りで法線の凹凸を弱めても見える)
 // 網の線そのもの(網の糸)には掛けない。_NetDentMask の白い所だけに出す。
-#if defined(_NET_DENT)
 half GalaxyNetMask(float2 uv)
 {
     half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
@@ -32,9 +31,10 @@ void GalaxyNetDent(float2 uv, inout half3 normal, float3 tangent, float3 bitange
     half gy = ((t - b) * 2.0h + (rt - rb) + (lt - lb)) * 0.25h;
     half skin = (1.0h - c) * area; // 網の糸そのものには掛けない
     half depth = _NetDentStrength;
-    #if defined(_ANIME)
+    if (_ANIME)
+    {
         depth *= 1.0h - _AnimeFlatNormal * 0.5h; // アニメ塗り: 細かい凹凸でザラつかないよう弱める(色の陰影は残す)
-    #endif
+    }
     // 高さ = -網の近さ(網の線で沈む)。高さの傾きの逆向きへ法線を倒すと、網に向かって下がる面になる
     normal = normalize(normal + (half3)(tangent * gx + bitangent * gy) * (depth * skin));
     half edge = saturate(nearNet * 2.2h) * skin;                  // 網のすぐ際(押されて沈む所)
@@ -42,14 +42,12 @@ void GalaxyNetDent(float2 uv, inout half3 normal, float3 tangent, float3 bitange
     albedo = lerp(albedo, albedo * _NetDentColor.rgb, edge * _NetDentShadow);
     albedo += albedo * bulge * _NetDentHighlight * 0.5h;
 }
-#endif
 
 // ---------------------------------------------------------------- 髪の影
 // 画面上で、光の来る向きへ少しずらした所に「自分より手前の髪」があれば影。
 // 髪かどうかは URP の法線テクスチャの A(髪のマテリアルが DepthNormals パスで 1 を書く)、手前かどうかは URP の深度テクスチャで見る。
 // 自前のテクスチャは使わない(別テクスチャをグローバルに渡す方式は D3D12 でクラッシュした)。ずらす量は cm(ワールド)を画面の量に直す。
 // 境界のジャギーを防ぐため、_HairShadowSoftness > 0 のときは回転グリッドの複数点サンプル(PCF)でなめらかにぼかす。
-#if defined(_HAIR_SHADOW)
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 
@@ -61,12 +59,12 @@ half GalaxyHairShadowSample(float2 uv, float selfDepth, float bias)
     // 手前に髪があり、かつ離れすぎていない(背景や別キャラの誤判定を防ぐため 25cm 以内に制限)
     return (isHair > 0.5h && hairDepth < selfDepth - bias && selfDepth - hairDepth < 0.25) ? 1.0h : 0.0h;
 }
-#endif
 
 half GalaxyHairShadow(float4 positionCS, half3 lightDir)
 {
     half result = 0;
-    #if defined(_HAIR_SHADOW)
+    if (_HAIR_SHADOW)
+    {
     UNITY_BRANCH
     if (_GalaxyHairShadowOn > 0.5) // 法線プリパスの無いカメラでは読まない
     {
@@ -92,7 +90,7 @@ half GalaxyHairShadow(float4 positionCS, half3 lightDir)
             result = sum / 6.0h;
         }
     }
-    #endif
+    }
     return result;
 }
 
@@ -160,6 +158,7 @@ GalaxyEyeData GalaxyEyeSetup(float2 uv, half3 viewDir, float3 tangent, float3 bi
     // 奥行き: 接空間の視線で模様をずらす(中心ほど深い)
     float3 viewTS = float3(dot(viewDir, tangent), dot(viewDir, bitangent), dot(viewDir, normal));
     float2 shift = viewTS.xy / max(viewTS.z, 0.35) * (_EyeParallax * 0.3 * (1.0 - r * r));
+    shift += clamp(_EyeOffset.xy, -_EyeLimit, _EyeLimit) * (1.0 - r * r);
     e.uv = clamp(uv - shift * size * 0.5, rect.xy, rect.zw);
     e.view = float2(dot(viewTS.xy, rightUV), dot(viewTS.xy, upUV));
     return e;

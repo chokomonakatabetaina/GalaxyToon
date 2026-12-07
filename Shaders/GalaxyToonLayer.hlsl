@@ -25,10 +25,11 @@ half3 GalaxyEmission(float2 uv)
 {
     half3 e = SAMPLE_TEXTURE2D(_EmissionMap, sampler_linear_repeat, GalaxyLayerUV(uv, _EmissionMap_ST, _EmissionScroll, _EmissionAnimate)).rgb
             * _EmissionColor.rgb * GalaxyBlink(_EmissionFlicker, 0);
-    #if defined(_EMISSION2)
+    if (_EMISSION2)
+    {
         e += SAMPLE_TEXTURE2D(_Emission2Map, sampler_linear_repeat, GalaxyLayerUV(uv, _Emission2Map_ST, _Emission2Scroll, _Emission2Animate)).rgb
            * _Emission2Color.rgb * GalaxyBlink(_Emission2Blink, 0);
-    #endif
+    }
     return e;
 }
 
@@ -55,15 +56,18 @@ void GalaxyApplyLayer(inout half3 albedo, inout half3 glow, float2 uv0,
 void GalaxyApplyLayers(inout half3 albedo, out half3 glow, float2 uv0)
 {
     glow = 0;
-    #if defined(_LAYER1)
+    if (_LAYER1)
+    {
         GalaxyApplyLayer(albedo, glow, uv0, TEXTURE2D_ARGS(_Layer1Tex, sampler_linear_repeat), _Layer1Mask, _Layer1Tex_ST, _Layer1Color, _Layer1Blend, _Layer1Scroll, _Layer1Animate, _Layer1Fade, _Layer1Blink, _Layer1BlinkPhase, _Layer1Unlit);
-    #endif
-    #if defined(_LAYER2)
+    }
+    if (_LAYER2)
+    {
         GalaxyApplyLayer(albedo, glow, uv0, TEXTURE2D_ARGS(_Layer2Tex, sampler_linear_repeat), _Layer2Mask, _Layer2Tex_ST, _Layer2Color, _Layer2Blend, _Layer2Scroll, _Layer2Animate, _Layer2Fade, _Layer2Blink, _Layer2BlinkPhase, _Layer2Unlit);
-    #endif
-    #if defined(_LAYER3)
+    }
+    if (_LAYER3)
+    {
         GalaxyApplyLayer(albedo, glow, uv0, TEXTURE2D_ARGS(_Layer3Tex, sampler_linear_repeat), _Layer3Mask, _Layer3Tex_ST, _Layer3Color, _Layer3Blend, _Layer3Scroll, _Layer3Animate, _Layer3Fade, _Layer3Blink, _Layer3BlinkPhase, _Layer3Unlit);
-    #endif
+    }
 }
 
 #endif

@@ -100,6 +100,7 @@ Lights the inner edge of the silhouette. Turns on when the color alpha is above 
 | Hide Rim in Shadow | How much it is weakened in shadow |
 | Rim Light Align | 1 = only the silhouette on the lit side, -1 = only the opposite side, 0 = all around |
 | Rim Opposite Color | Adds a differently colored bounce rim on the shadow side (A is the strength) |
+| Push Rim Toward Screen Direction | XY picks a screen direction (right / up are +); the rim shows only on outlines facing it. Length 1 = that side only, 0 = all around |
 | Depth Rim | When ON, uses the depth texture to light only the silhouette edge (not bumps inside the body) |
 | Depth Rim Width | Width of the lit edge (cm) |
 | Depth Rim Depth Threshold | Treated as an edge when the object behind is farther than this (m) |

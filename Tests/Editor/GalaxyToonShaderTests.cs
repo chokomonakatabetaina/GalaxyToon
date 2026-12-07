@@ -275,7 +275,7 @@ namespace GalaxyToon.Tests
             {
                 var name = Regex.Match(pass, @"Name\s+""(\w+)""").Groups[1].Value;
                 var keywords = new HashSet<string>();
-                foreach (Match m in Regex.Matches(pass, @"#pragma\s+(?:shader_feature|multi_compile)\w*\s+([^\n]+)"))
+                foreach (Match m in Regex.Matches(pass, @"#pragma\s+(?:shader_feature|multi_compile|dynamic_branch)\w*\s+([^\n]+)"))
                 {
                     foreach (var word in m.Groups[1].Value.Split(new[] { ' ', '\t', '\r' }, System.StringSplitOptions.RemoveEmptyEntries)) keywords.Add(word);
                 }
@@ -293,6 +293,9 @@ namespace GalaxyToon.Tests
             {
                 foreach (Match m in Regex.Matches(source, @"defined\((_[A-Z0-9_]+)\)")) result.Add(m.Groups[1].Value);
                 foreach (Match m in Regex.Matches(source, @"#ifn?def\s+(_[A-Z0-9_]+)")) result.Add(m.Groups[1].Value);
+                // dynamic_branch のキーワードは if (_X) で調べる
+                foreach (Match line in Regex.Matches(source, @"\bif\s*\(([^\n]*)"))
+                    foreach (Match m in Regex.Matches(line.Groups[1].Value, @"(?<![\w.])(_[A-Z][A-Z0-9_]*)\b")) result.Add(m.Groups[1].Value);
             }
 
             return result;

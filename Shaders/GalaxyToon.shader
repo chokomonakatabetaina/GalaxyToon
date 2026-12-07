@@ -15,6 +15,7 @@ Shader "GalaxyShader/Toon"
         // ---- 描画設定(GalaxyToonGUI の「描画モード」「描画する面」が書き換える)
         [HideInInspector] _Cull("描画する面", Float) = 2
         [HideInInspector] _RenderMode("描画モード", Float) = 0
+        [ToggleUI] _LiteMode("軽いトゥーンモード (色・影・顔・瞳・リム・ハイライト・発光・輪郭線だけ。ほかの機能は計算しない)", Float) = 0
         [HideInInspector] _SrcBlend("Src Blend", Float) = 1
         [HideInInspector] _DstBlend("Dst Blend", Float) = 0
         [HideInInspector] _ZWrite("ZWrite", Float) = 1
@@ -89,6 +90,7 @@ Shader "GalaxyShader/Toon"
         // ---- 顔(陰影の平ら化・SDF 顔影・髪の影・瞳・頬染め)
         _FaceShading("顔の陰影を平らに", Range(0, 1)) = 0
         _FaceSphere("顔を球として塗る", Range(0, 1)) = 0
+        _FaceCylinder("球を円柱へ寄せる (上下の光で顔の影が動きにくくなる)", Range(0, 1)) = 0
         [Toggle(_FACE_SDF)] _UseFaceSdf("SDF 顔影を使う", Float) = 0
         [NoScaleOffset] _FaceSdfTex("SDF 顔影 (R=光が右から G=左から)", 2D) = "white" {}
         _FaceSdfPitch("SDF 上下の光の効き (太陽が高い・低いときの影の変化)", Range(0, 1)) = 0.35
@@ -137,6 +139,8 @@ Shader "GalaxyShader/Toon"
         _EyeRect1("瞳1の範囲 (UV: XY=左下 ZW=右上。ツール「瞳の範囲を探す」で自動)", Vector) = (0, 0, 0, 0)
         _EyeRect2("瞳2の範囲 (UV: XY=左下 ZW=右上)", Vector) = (0, 0, 0, 0)
         _EyeParallax("瞳の奥行き (見る角度で瞳が奥に見える)", Range(0, 1)) = 0.4
+        _EyeOffset("視線のずらし (xy。瞳の半径を 1。瞳の縁は動かない)", Vector) = (0, 0, 0, 0)
+        _EyeLimit("視線のずらしの上限", Range(0, 1)) = 0.3
         [HDR] _EyeHighlightColor("瞳のハイライトの色 (A=強さ)", Color) = (1, 1, 1, 0.9)
         _EyeHighlightPos("瞳のハイライトの位置 (XY=大 ZW=小。-1〜1、画面の右=+X 上=+Y)", Vector) = (-0.35, 0.4, 0.38, -0.32)
         _EyeHighlightSize("瞳のハイライトの大きさ", Range(0, 0.6)) = 0.2
@@ -158,6 +162,10 @@ Shader "GalaxyShader/Toon"
         _BlushSize("頬染めの大きさ (UV)", Range(0.005, 0.3)) = 0.06
         _BlushSoft("頬染めのぼかし", Range(0, 1)) = 0.7
         _BlushLines("照れ線 (斜線を重ねる)", Range(0, 1)) = 0
+        _FaceGloom("顔のかげり (額から下へ暗くなる、青ざめた表情。GalaxyToonFace が要る)", Range(0, 1)) = 0
+        _FaceGloomColor("顔のかげりの色 (A=濃さ。地の色に掛ける)", Color) = (0.45, 0.5, 0.8, 1)
+        _FaceGloomTop("顔のかげりがいちばん濃い高さ (cm。頭の中心から上へ)", Range(-20, 20)) = 9
+        _FaceGloomBottom("顔のかげりが消える高さ (cm)", Range(-20, 20)) = -2
         // ---- 毛先のグラデーション(髪の先へ別の色。毛先を白っぽく抜くなど)
         _TipColor("毛先の色 (A=強さ)", Color) = (1, 1, 1, 0)
         _TexLineKeep("テクスチャの線を遠くでも残す", Range(0, 1)) = 0
@@ -236,6 +244,7 @@ Shader "GalaxyShader/Toon"
         _RimShadeFade("リムを影の側では消す", Range(0, 1)) = 0.5
         _RimLightAlign("リムを光の向きへ絞る (-1=逆側 0=全周 1=光が差す側の輪郭だけ)", Range(-1, 1)) = 0
         [HDR] _RimOppositeColor("反対側(影側)の環境リム色 (A=強さ。照り返しの別色リム)", Color) = (0.45, 0.65, 1, 0)
+        _RimScreenDir("リムを画面の向きへ寄せる (XY=右・上が +。長さ 1 でその側の輪郭だけ)", Vector) = (0, 0, 0, 0)
         [Toggle(_DEPTH_RIM)] _DepthRim("深度リム (シルエットだけ光らせる)", Float) = 0
         _RimDepthWidth("深度リムの幅 (cm)", Range(0, 5)) = 1
         _RimDepthThreshold("深度リムの奥行きしきい値 (m)", Range(0.001, 1)) = 0.1
@@ -468,6 +477,10 @@ Shader "GalaxyShader/Toon"
         _OutlineColorTrace("色トレス (地の色の彩度を上げて少し暗くしたイラスト風の線色にする)", Range(0, 1)) = 0
         _OutlineZOffset("輪郭線の奥ずらし (cm。鼻筋や口元・襟元の内側の線を奥へ隠して消す)", Range(0, 5)) = 0
         _OutlineLit("輪郭線をライトの明るさに合わせる", Range(0, 1)) = 1
+        [HDR] _OutlineGlowColor("輪郭線の発光の色 (A=強さ。ライトに関係なく光る)", Color) = (0.4, 0.8, 1, 0)
+        _OutlineGlowFlow("輪郭線の発光の流れ (0=一様に光る 1=光の筋だけ)", Range(0, 1)) = 0.6
+        _OutlineGlowScale("輪郭線の発光の筋の細かさ (1m あたり)", Range(1, 100)) = 20
+        _OutlineGlowSpeed("輪郭線の発光が流れる速さ (上へ m/秒。負で下へ)", Range(-2, 2)) = 0.3
         _OutlineNearClamp("近いと細くする", Range(0, 1)) = 0.5
         _AnimeOutlinePixel("輪郭線を画面上で同じ太さに (アニメの線。1=遠くても細くならない)", Range(0, 1)) = 0
         // 手描きの線のゆらぎ: 輪郭線の太さを、場所ごとに少しずつ、コマ送り(1 秒に決めた回数)で変える(アニメの線のふるえ)
@@ -559,54 +572,54 @@ Shader "GalaxyShader/Toon"
             //   multi_compile         … URP がシーン・カメラの設定で切り替える(影・追加ライト・ライトマップ・フォグ等)。全組み合わせをビルドする
             //   shader_feature_local  … マテリアルごとの機能の ON/OFF。使っているマテリアルの組み合わせだけビルドする
             // 組み合わせが増えるとエディタの初回コンパイル(仮の水色表示)が長くなるので、multi_compile はむやみに足さない。
-            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma multi_compile_local _ _ALPHATEST_ON
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS // 頂点ライト(_ADDITIONAL_LIGHTS_VERTEX)は使わない(組み合わせを減らす)
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             // 下はプロパティのトグル・テクスチャの有無で GalaxyToonGUI が ON/OFF する
-            #pragma shader_feature_local_fragment _SHADOW_RAMP
-            #pragma shader_feature_local_fragment _DEPTH_RIM
-            #pragma shader_feature_local_fragment _CREVICE_AO
-            #pragma shader_feature_local_fragment _CONTACT_SHADOW
-            #pragma shader_feature_local_fragment _FACE_SDF
-            #pragma shader_feature_local_fragment _GALAXY_FX
-            #pragma shader_feature_local_fragment _NORMALMAP
-            #pragma shader_feature_local_fragment _METALLICGLOSSMAP
-            #pragma shader_feature_local_fragment _TRIPLANAR
-            #pragma shader_feature_local_fragment _EMISSION2
+            #pragma dynamic_branch_local_fragment _SHADOW_RAMP
+            #pragma dynamic_branch_local_fragment _DEPTH_RIM
+            #pragma dynamic_branch_local_fragment _CREVICE_AO
+            #pragma dynamic_branch_local_fragment _CONTACT_SHADOW
+            #pragma dynamic_branch_local_fragment _FACE_SDF
+            #pragma dynamic_branch_local_fragment _GALAXY_FX
+            #pragma dynamic_branch_local_fragment _NORMALMAP
+            #pragma dynamic_branch_local_fragment _METALLICGLOSSMAP
+            #pragma dynamic_branch_local_fragment _TRIPLANAR
+            #pragma dynamic_branch_local_fragment _EMISSION2
             // 下は GalaxyToonGUI が値を見て自動で ON/OFF する(使っていない機能は計算もビルドもしない)
-            #pragma shader_feature_local_fragment _FACE
-            #pragma shader_feature_local_fragment _SHADOW2ND
-            #pragma shader_feature_local_fragment _GLOSSY
-            #pragma shader_feature_local_fragment _ADDLIGHT
-            #pragma shader_feature_local_fragment _SPECULAR
-            #pragma shader_feature_local_fragment _RIMLIGHT
-            #pragma shader_feature_local_fragment _MATCAP
-            #pragma shader_feature_local_fragment _EMISSION
-            #pragma shader_feature_local_fragment _COLORADJUST
-            #pragma shader_feature_local_fragment _SHADOW3RD
-            #pragma shader_feature_local_fragment _ANISOTROPY
-            #pragma shader_feature_local_fragment _BACKLIGHT
-            #pragma shader_feature_local_fragment _MATCAP2
-            #pragma shader_feature_local_fragment _NORMALMAP2
-            #pragma shader_feature_local _DISSOLVE
-            #pragma shader_feature_local_fragment _HAIR_SHADOW
-            #pragma shader_feature_local_fragment _SSS
-            #pragma shader_feature_local_fragment _SHEER
-            #pragma shader_feature_local_fragment _NET_DENT
-            #pragma shader_feature_local_fragment _ANIME
-            #pragma shader_feature_local_fragment _EYE
-            #pragma shader_feature_local_fragment _GLITTER
-            #pragma shader_feature_local_fragment _REFRACTION
-            #pragma shader_feature_local_fragment _NEAR_FADE
+            #pragma dynamic_branch_local_fragment _FACE
+            #pragma dynamic_branch_local_fragment _SHADOW2ND
+            #pragma dynamic_branch_local_fragment _GLOSSY
+            #pragma dynamic_branch_local_fragment _ADDLIGHT
+            #pragma dynamic_branch_local_fragment _SPECULAR
+            #pragma dynamic_branch_local_fragment _RIMLIGHT
+            #pragma dynamic_branch_local_fragment _MATCAP
+            #pragma dynamic_branch_local_fragment _EMISSION
+            #pragma dynamic_branch_local_fragment _COLORADJUST
+            #pragma dynamic_branch_local_fragment _SHADOW3RD
+            #pragma dynamic_branch_local_fragment _ANISOTROPY
+            #pragma dynamic_branch_local_fragment _BACKLIGHT
+            #pragma dynamic_branch_local_fragment _MATCAP2
+            #pragma dynamic_branch_local_fragment _NORMALMAP2
+            #pragma multi_compile_local _ _DISSOLVE
+            #pragma dynamic_branch_local_fragment _HAIR_SHADOW
+            #pragma dynamic_branch_local_fragment _SSS
+            #pragma dynamic_branch_local_fragment _SHEER
+            #pragma dynamic_branch_local_fragment _NET_DENT
+            #pragma dynamic_branch_local_fragment _ANIME
+            #pragma dynamic_branch_local_fragment _EYE
+            #pragma dynamic_branch_local_fragment _GLITTER
+            #pragma dynamic_branch_local_fragment _REFRACTION
+            #pragma dynamic_branch_local_fragment _NEAR_FADE
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING      // 映り込み(_GLOSSY)用
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             #pragma multi_compile _ LIGHTMAP_ON                               // 焼いた光(背景)
-            #pragma shader_feature_local_fragment _LAYER1
-            #pragma shader_feature_local_fragment _LAYER2
-            #pragma shader_feature_local_fragment _LAYER3
+            #pragma dynamic_branch_local_fragment _LAYER1
+            #pragma dynamic_branch_local_fragment _LAYER2
+            #pragma dynamic_branch_local_fragment _LAYER3
             #pragma multi_compile_fog
             #include "GalaxyToonForward.hlsl"
             ENDHLSL
@@ -626,9 +639,9 @@ Shader "GalaxyShader/Toon"
             #pragma vertex GalaxyToonOutlineVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonOutlineFrag
-            #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local _DISSOLVE
-            #pragma shader_feature_local_fragment _NEAR_FADE
+            #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _DISSOLVE
+            #pragma dynamic_branch_local_fragment _NEAR_FADE
             #pragma multi_compile_fog
             #include "GalaxyToonPasses.hlsl"
             ENDHLSL
@@ -648,8 +661,9 @@ Shader "GalaxyShader/Toon"
             #pragma vertex GalaxyToonShadowVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonShadowFrag
-            #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local _DISSOLVE
+            #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _DISSOLVE
+            #pragma dynamic_branch_local_fragment _NEAR_FADE
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #include "GalaxyToonPasses.hlsl"
             ENDHLSL
@@ -668,9 +682,9 @@ Shader "GalaxyShader/Toon"
             #pragma vertex GalaxyToonDepthVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonDepthFrag
-            #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local _DISSOLVE
-            #pragma shader_feature_local_fragment _NEAR_FADE
+            #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _DISSOLVE
+            #pragma dynamic_branch_local_fragment _NEAR_FADE
             #include "GalaxyToonPasses.hlsl"
             ENDHLSL
         }
@@ -686,8 +700,9 @@ Shader "GalaxyShader/Toon"
             #pragma target 3.0
             #pragma vertex GalaxyToonMetaVert
             #pragma fragment GalaxyToonMetaFrag
-            #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local _DISSOLVE
+            #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _DISSOLVE
+            #pragma dynamic_branch_local_fragment _NEAR_FADE
             #pragma shader_feature EDITOR_VISUALIZATION
             #include "GalaxyToonPasses.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MetaInput.hlsl"
@@ -728,9 +743,9 @@ Shader "GalaxyShader/Toon"
             #pragma vertex GalaxyToonDepthVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonDepthNormalsFrag
-            #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local _DISSOLVE
-            #pragma shader_feature_local_fragment _NEAR_FADE
+            #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _DISSOLVE
+            #pragma dynamic_branch_local_fragment _NEAR_FADE
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             #include "GalaxyToonPasses.hlsl"
             ENDHLSL
@@ -750,9 +765,9 @@ Shader "GalaxyShader/Toon"
             #pragma vertex GalaxyToonMotionVert
             #pragma fragment GalaxyToonMotionFrag
             #pragma multi_compile_instancing
-            #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local _DISSOLVE
-            #pragma shader_feature_local_fragment _NEAR_FADE
+            #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _DISSOLVE
+            #pragma dynamic_branch_local_fragment _NEAR_FADE
             #define GALAXY_MOTION_VECTORS
             #include "GalaxyToonPasses.hlsl"
             ENDHLSL
@@ -772,9 +787,9 @@ Shader "GalaxyShader/Toon"
             #pragma vertex GalaxyToonObjectIdVert
             #pragma fragment GalaxyToonObjectIdFrag
             #pragma multi_compile_instancing
-            #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local _DISSOLVE
-            #pragma shader_feature_local_fragment _NEAR_FADE
+            #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _DISSOLVE
+            #pragma dynamic_branch_local_fragment _NEAR_FADE
             #define GALAXY_OBJECT_ID
             #include "GalaxyToonPasses.hlsl"
             ENDHLSL

@@ -70,6 +70,9 @@ Section **Blush (Embarrassed)**. Tints the cheeks and adds blush lines.
 | Blush Size | Blush radius (UV) |
 | Blush Softness | Edge softness |
 | Blush Lines | Amount of diagonal hatching |
+| Face Gloom | Darkens the base color from the forehead down (a pale, gloomy expression; 0 to 1). The character needs `GalaxyToonFace` |
+| Face Gloom Color | Color multiplied with the base color. A is the density |
+| Face Gloom Darkest / Fade-Out Height | Height from the head center (cm). The gloom blends smoothly between the two |
 
 Select the character and run **Tools > GalaxyToon > 頬の位置を探す** (Find Cheek Positions) to fill in the cheek positions automatically.
 

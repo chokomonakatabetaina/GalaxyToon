@@ -107,6 +107,24 @@ GalaxyToonSimpleVaryings GalaxyToonOutlineVert(GalaxyToonOutlineAttributes input
     return output;
 }
 
+// セルの乱数。セルの番号を 289 で折り返してから sin に入れる(原点から遠いと番号が大きくなり、sin の精度が足りず乱数が潰れて筋が消える)
+float GalaxyOutlineGlowHash(float3 cell)
+{
+    cell -= floor(cell / 289.0) * 289.0;
+    return frac(sin(dot(cell, float3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+float GalaxyOutlineGlowNoise(float3 p)
+{
+    float3 i = floor(p);
+    float3 f = frac(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float4 h = float4(GalaxyOutlineGlowHash(i), GalaxyOutlineGlowHash(i + float3(1, 0, 0)), GalaxyOutlineGlowHash(i + float3(0, 1, 0)), GalaxyOutlineGlowHash(i + float3(1, 1, 0)));
+    float4 k = float4(GalaxyOutlineGlowHash(i + float3(0, 0, 1)), GalaxyOutlineGlowHash(i + float3(1, 0, 1)), GalaxyOutlineGlowHash(i + float3(0, 1, 1)), GalaxyOutlineGlowHash(i + float3(1, 1, 1)));
+    float4 v = lerp(h, k, f.z);
+    return lerp(lerp(v.x, v.y, f.x), lerp(v.z, v.w, f.x), f.y);
+}
+
 half4 GalaxyToonOutlineFrag(GalaxyToonSimpleVaryings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
@@ -133,6 +151,14 @@ half4 GalaxyToonOutlineFrag(GalaxyToonSimpleVaryings input) : SV_Target
     half3 lightColor = _LightSource < 0.5h && dot(toonDir, toonDir) > 1e-4 ? GalaxyToonLightColor() : _MainLightColor.rgb;
     lightColor = clamp(lightColor + SampleSH(half3(0, 0, 0)) * _AmbientStrength, _LightFloor, _LightCeiling);
     color *= lerp(half3(1, 1, 1), lightColor, _OutlineLit);
+    if (_OutlineGlowColor.a > 0.001h)
+    {
+        float3 glowP = TransformObjectToWorld(input.positionOS) * _OutlineGlowScale;
+        glowP.y -= _Time.y * _OutlineGlowSpeed * _OutlineGlowScale;
+        float n = GalaxyOutlineGlowNoise(glowP) * 0.65 + GalaxyOutlineGlowNoise(glowP * 2.3 + 17.0) * 0.35;
+        half streak = lerp(1.0h, (half)smoothstep(0.45, 0.8, n) * 1.6h, _OutlineGlowFlow);
+        color += _OutlineGlowColor.rgb * (_OutlineGlowColor.a * streak);
+    }
     color = MixFog(color, input.fogFactor);
     return half4(color, outlineAlpha);
 }

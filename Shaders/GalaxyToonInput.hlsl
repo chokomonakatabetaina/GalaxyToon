@@ -117,6 +117,8 @@ CBUFFER_START(UnityPerMaterial)
     float4 _FaceUp;      // 同じく頭の上(xyz)。シェーダーでは正面と右から求めるので使っていない(互換のため残す)
     float4 _FaceCenter;  // 頭の中心(xyz)、w=1 で有効
     half _FaceSphere;
+    half _FaceCylinder;
+    half _LiteMode;
     half _FaceSdfPitch;
     half4 _FillLightColor;   // カメラからの補助光(A=強さ)
     half _ShadowPattern;
@@ -155,6 +157,7 @@ CBUFFER_START(UnityPerMaterial)
     half _RimShadeFade;
     half _RimLightAlign;
     half4 _RimOppositeColor;
+    float4 _RimScreenDir;
     half _RimDepthWidth;
     half _RimDepthThreshold;
 
@@ -222,6 +225,10 @@ CBUFFER_START(UnityPerMaterial)
     half _OutlineColorTrace;
     float _OutlineZOffset;
     half _OutlineLit;
+    half4 _OutlineGlowColor;
+    half _OutlineGlowFlow;
+    float _OutlineGlowScale;
+    float _OutlineGlowSpeed;
 
     half _WetAmount;
     half _WetDarken;
@@ -369,6 +376,8 @@ CBUFFER_START(UnityPerMaterial)
     float4 _EyeRect1;
     float4 _EyeRect2;
     half _EyeParallax;
+    float4 _EyeOffset;
+    half _EyeLimit;
     half4 _EyeHighlightColor;
     float4 _EyeHighlightPos;
     half _EyeHighlightSize;
@@ -383,6 +392,10 @@ CBUFFER_START(UnityPerMaterial)
     half4 _EyeCausticColor;
     half _EyeCausticSize;
     half _BlushAmount;
+    half _FaceGloom;
+    half4 _FaceGloomColor;
+    half _FaceGloomTop;
+    half _FaceGloomBottom;
     half4 _BlushColor;
     float4 _BlushUV;
     half _BlushSize;
@@ -475,18 +488,22 @@ half4 _GalaxyLocalLightColor;
 // Volume でまとめて調整(Galaxy Toon Volume Feature が、カメラごとに Volume の値を入れる。入っていなければ 0 = 何もしない)
 float4 _GalaxyVolumeA; // x=リムの倍率 - 1 y=影を暗くする量 z=彩度(-1〜1) w=明るさの倍率 - 1
 float4 _GalaxyVolumeB; // rgb=影の色 - 1(白 = 0) w=輪郭線の太さの倍率 - 1
+float4 _GalaxyVolumeC; // rgb=光の側の色 - 1(白 = 0) w=夜の量
+float4 _GalaxyVolumeD; // rgb=リムの色 - 1(白 = 0)
 
 /// Volume の調整: 影の側を影の色で染めて暗くし、彩度・明るさを変える(lit は光の当たり具合 0〜1)
 half3 GalaxyVolumeAdjust(half3 color, half lit)
 {
     if (_VolumeReceive < 0.5h) return color;
     half shade = 1.0h - saturate(lit);
-    color *= lerp(half3(1, 1, 1), (1.0h + (half3)_GalaxyVolumeB.rgb) * (1.0h - (half)_GalaxyVolumeA.y), shade);
+    color *= lerp(1.0h + (half3)_GalaxyVolumeC.rgb, (1.0h + (half3)_GalaxyVolumeB.rgb) * (1.0h - (half)_GalaxyVolumeA.y), shade);
     half luma = dot(color, half3(0.2126h, 0.7152h, 0.0722h));
     color = lerp(luma.xxx, color, 1.0h + (half)_GalaxyVolumeA.z);
     return max(color * (1.0h + (half)_GalaxyVolumeA.w), 0.0h);
 }
 half GalaxyVolumeRim() { return _VolumeReceive > 0.5h ? max(1.0h + (half)_GalaxyVolumeA.x, 0.0h) : 1.0h; }
+half3 GalaxyVolumeRimTint() { return _VolumeReceive > 0.5h ? max(1.0h + (half3)_GalaxyVolumeD.rgb, 0.0h) : half3(1, 1, 1); }
+half GalaxyVolumeNight() { return _VolumeReceive > 0.5h ? (half)_GalaxyVolumeC.w : 0.0h; }
 float GalaxyVolumeOutline() { return _VolumeReceive > 0.5h ? max(1.0 + _GalaxyVolumeB.w, 0.0) : 1.0; }
 
 /// マテリアルで選んだ帯域の音の大きさ
@@ -508,10 +525,11 @@ float _GalaxyHairShadowOn;
 void GalaxyNearFade(float3 positionWS, float4 positionCS)
 {
     float fade = _DitherAlpha;
-    #if defined(_NEAR_FADE)
+    if (_NEAR_FADE)
+    {
         float d = distance(positionWS, GetCameraPositionWS());
         fade *= saturate((d - _NearFadeStart) / max(_NearFadeEnd - _NearFadeStart, 1e-3));
-    #endif
+    }
     if (fade < 0.999)
     {
         static const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
