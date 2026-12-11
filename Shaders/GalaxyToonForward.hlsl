@@ -574,6 +574,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     // 面の向き(裏面は法線を反転)・接空間・視線
     half3 normal = normalize(input.normalWS);
     normal = IS_FRONT_VFACE(isFront, normal, -normal);
+    half3 geomNormal = normal; // 影のマップのずらしに使う(顔の平らな法線ではずらしが足りず、頬に影のギザギザが出る)
     float3 tangent = SafeNormalize(input.tangentWS.xyz); // 接線の無いメッシュでも NaN(真っ黒)にしない
     float3 bitangent = cross(normal, tangent) * input.tangentWS.w;
     half3 viewDir = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
@@ -785,8 +786,14 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     // 明暗境界のすぐ明るい側は、シーンの落ち影と同じく弱める
     if (_LightSource < 1.5h)
     {
-        half charShadow = GalaxyCharacterShadow(input.positionWS, normal);
-        if (_ShadowTerminatorFade > 0.001h) charShadow = lerp(1.0h, charShadow, saturate(dot(normal, lightDir) / (0.25h * _ShadowTerminatorFade)));
+        half charShadow = GalaxyCharacterShadow(input.positionWS, geomNormal);
+        if (_ShadowTerminatorFade > 0.001h)
+        {
+            half geomLit = saturate(dot(geomNormal, lightDir) / (0.25h * _ShadowTerminatorFade));
+            charShadow = lerp(1.0h, charShadow, geomLit);
+            // 顔: 平らにした法線では光の裏へ回る所も明るいままなので、そこは影のマップ(ギザギザになる)の代わりに面の向きで影にする
+            if (_FACE && _GalaxyCharShadowParams.w > 0.5) lambert *= lerp(1.0h, geomLit, (half)_GalaxyCharShadowParams.x);
+        }
         lambert *= charShadow;
     }
     // 頂点カラー: R が黒いほど影になりやすく、G で境界を手前・奥へ(灰=そのまま)
