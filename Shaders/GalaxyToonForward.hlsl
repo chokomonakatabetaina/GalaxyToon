@@ -465,6 +465,18 @@ half GalaxyScreenShadow(float3 positionWS, float4 positionCS, half3 lightDir, ha
     return occluded;
 }
 
+/// 後ろからの光を出してよい縁か: 面の外側へ 1.2cm ずれた先が、この面より 2〜5cm 以上奥(背景・離れた物)なら 1。
+/// 毛束どうし・服のしわのように、すぐ隣に同じ奥行きの面がある縁には出さない(毛束 1 本ずつに白い縁が付いて、髪がガラスのように見える)
+half GalaxyBackLightSilhouette(float3 positionWS, half3 normal)
+{
+    float3 p = positionWS + normal * 0.012;
+    float4 cs = TransformWorldToHClip(p);
+    float2 uv = float2(cs.x, cs.y * _ProjectionParams.x) / cs.w * 0.5 + 0.5;
+    if (any(uv < 0) || any(uv > 1)) return 1.0h;
+    float scene = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+    return (half)smoothstep(0.02, 0.05, scene + TransformWorldToView(p).z);
+}
+
 half GalaxyContactShadow(float3 positionWS, float4 positionCS, half3 lightDir, half3 normal, float2 meshUV)
 {
     half shadow = 1.0h - GalaxyScreenShadow(positionWS, positionCS, lightDir, normal, meshUV, _ContactShadowLength * 0.01, 0.03) * _ContactShadowStrength;
@@ -1174,6 +1186,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         half3 backDir = (half3)normalize(_GalaxyBackLightDir.xyz + float3(0, 1e-5, 0));
         half edge = pow(saturate(1.0h - abs(dot(normal, viewDir))), 1.5h) * saturate(dot(normal, backDir) + 0.2h);
         half band = smoothstep(0.3h, 0.36h, edge);
+        if (_CONTACT_SHADOW && band > 0.001h) band *= GalaxyBackLightSilhouette(input.positionWS, normal);
         color += lerp(half3(1, 1, 1), albedo.rgb, 0.5h) * _GalaxyBackLightColor.rgb * (_GalaxyBackLightColor.a * band);
     }
 
