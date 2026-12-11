@@ -294,6 +294,7 @@ CBUFFER_START(UnityPerMaterial)
     half _HairMapOn;
     half _HairMapNeutral;
     half _HairMapStrength;
+    half _HairMapStrandColor;
     half _AudioBand;
     half _VolumeReceive;
     half _AmbientHeadSplit;

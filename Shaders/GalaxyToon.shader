@@ -230,6 +230,7 @@ Shader "GalaxyShader/Toon"
         [NoScaleOffset] _HairMap("髪の陰影マップ (HM。G=束の影: 暗いほど影 / R=天使の輪の範囲。リニアで読む)", 2D) = "gray" {}
         _HairMapNeutral("HM の中立点 (G がこの値で光のまま。上げると影が増える)", Range(0, 1)) = 0.4
         _HairMapStrength("HM の強さ (描いた束が光の向きにどれだけ勝つか)", Range(0, 2)) = 1
+        _HairMapStrandColor("HM の毛筋を色に出す (B: 暗いほど濃い筋)", Range(0, 1)) = 0
         [NoScaleOffset] _RingTex("天使の輪の画像 (マットキャップ: 輪を描いた球 / UV2 の帯: 縦に帯の濃さ)", 2D) = "black" {}
         _RingOffset("天使の輪の位置 (マットキャップ・UV2 の帯)", Range(-1, 1)) = 0
         _RingViewShift("見る高さで帯をずらす量 (UV2 の帯)", Range(-1, 1)) = 0.3

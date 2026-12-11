@@ -408,6 +408,7 @@ namespace GalaxyToon.Editor
                 { "_HairMap", "Hair Map (HM; G = strand shading: darker = shadow / R = angel ring area; read as linear)" },
                 { "_HairMapNeutral", "Hair Map Neutral Point (G at this value stays lit; higher = more shadow)" },
                 { "_HairMapStrength", "Hair Map Strength (how much painted strands win over the light direction)" },
+                { "_HairMapStrandColor", "Hair Map Strand Color (B = strands drawn into the color: darker = stronger)" },
                 { "_RingTex", "Ring Texture (MatCap: a sphere with the ring / UV2 Band: band density top to bottom)" },
                 { "_RingOffset", "Ring Offset (MatCap / UV2 Band)" },
                 { "_RingViewShift", "Ring View Shift (moves the band with the view height; UV2 Band)" },

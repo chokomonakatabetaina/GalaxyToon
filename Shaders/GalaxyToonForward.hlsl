@@ -834,6 +834,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         half4 hairMap = SAMPLE_TEXTURE2D(_HairMap, sampler_linear_repeat, input.uv);
         lambert = saturate(lambert + (hairMap.g - _HairMapNeutral) * _HairMapStrength);
         hairMapR = hairMap.r;
+        albedo.rgb *= lerp(1.0h, hairMap.b, _HairMapStrandColor);
     }
     float rampRowV = GalaxyRampRowV(input.uv); // 部位ごとのランプの段(影・ハイライトのランプ共通)
     // 影色テクスチャ: 手で塗った影の色(暗くした地の色ではなく、色味を変えた影)。無ければ地の色
