@@ -15,13 +15,13 @@ namespace GalaxyToon
     public sealed class GalaxyCharacterShadowFeature : ScriptableRendererFeature
     {
         [Tooltip("影の画像の大きさ(画素)")]
-        public int resolution = 2048;
+        public int resolution = 4096;
 
         [Tooltip("影の濃さ")]
         [Range(0f, 1f)] public float strength = 1f;
 
         [Tooltip("影の縁のぼかし(画素)")]
-        [Range(0.5f, 4f)] public float softness = 1.5f;
+        [Range(0.5f, 4f)] public float softness = 4f;
 
         [Tooltip("自分の影の汚れを防ぐずらし(画素の大きさに対する倍率)")]
         [Range(0f, 4f)] public float depthBias = 1f;
