@@ -435,7 +435,7 @@ half4 GalaxyToonLitFallback(Varyings input, half4 albedo, half3 normal, half3 vi
 
 // ================================================================ フラグメント本体
 
-/// 接地影: 面から光の向きへ 8 歩たどり、途中の点が画面の深度より奥(何かの裏)なら、細い影にする。
+/// 接地影: 面から光の向きへ 16 歩たどり(歩き出しを画素ごとにずらすと、硬い影の境目が点々になる)、途中の点が画面の深度より奥(何かの裏)なら、細い影にする。
 /// 厚み 3cm より奥は遠くの物とみなして数えない(背景に影を落とさない)。指・襟・髪の生え際の接点にだけ出る
 /// 深度だけ手前へ・遠近の除去で深度バッファがずれているときは、たどる点にも同じずらしを掛けて比べる(自分の面を影と見ない)
 /// 体の自己影も同じたどり方で、長さ・厚みを大きくして使う(顎の下・腕から胴・前髪から額。len・thickness は m)
@@ -443,13 +443,12 @@ half GalaxyScreenShadow(float3 positionWS, float4 positionCS, half3 lightDir, ha
 {
     float zShift = abs(_ZOffsetCm) > 1e-4h ? _ZOffsetCm * 0.01 * SAMPLE_TEXTURE2D_LOD(_ZOffsetMask, sampler_linear_repeat, meshUV, 0).r : 0;
     bool perspective = _PerspectiveRemoval > 0.001h && _PerspectiveCenter.w > 0.5;
-    float jitter = InterleavedGradientNoise(positionCS.xy, 1);
     float3 start = positionWS + normal * 0.002;
     half occluded = 0.0h;
     [unroll]
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < 16; i++)
     {
-        float3 p = start + lightDir * ((i + jitter) / 8.0 * len);
+        float3 p = start + lightDir * ((i + 0.5) / 16.0 * len);
         float4 cs = TransformWorldToHClip(p);
         if (perspective)
         {
