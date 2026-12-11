@@ -416,6 +416,7 @@ namespace GalaxyToon.Editor
                 { "_LightSoftLimit", "Light Soft Limit (brightness above 1 is reduced gradually)" },
                 { "_AmbientHeadSplit", "Ambient Head Split (ambient light from the front / back of the head; steadier shading)" },
                 { "_ShadowAmbientTint", "Shadow Ambient Tint (tints shadows with the sky color; ambient SH)" },
+                { "_ShadowAmbientLift", "Shadow Ambient Lift (ambient light brightens the shadow side only)" },
                 { "_ReceiveShadowOffset", "Receive Shadow Offset (cm, toward the light)" },
                 { "_AddLightIgnoreNormal", "Additional Lights by Distance Only (ignore the surface direction)" },
                 { "_AddLightBorder", "Additional Light Border (negative = same as the Shadow 1 border)" },

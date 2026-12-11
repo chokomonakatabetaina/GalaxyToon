@@ -902,6 +902,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         half3 skyTint = sky / max(max(sky.r, sky.g), max(sky.b, 1e-3h));
         color *= lerp(lerp(half3(1, 1, 1), skyTint, _ShadowAmbientTint), half3(1, 1, 1), lit1);
     }
+    color += albedo.rgb * ambient * (_ShadowAmbientLift * (1.0h - lit1));
 
     // ==== 6. 足す光 ====
     // 金属・つや(URP 標準の金属・つやと同じ値の意味)。金属ほど地の色が暗くなり、映り込みが地の色に染まる

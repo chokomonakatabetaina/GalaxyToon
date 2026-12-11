@@ -239,6 +239,7 @@ CBUFFER_START(UnityPerMaterial)
     half _LightNormalize;
     half _LightSoftLimit;
     half _ShadowAmbientTint;
+    half _ShadowAmbientLift;
     half _ReceiveShadowOffset;
     half _AddLightIgnoreNormal;
     half _AddLightBorder;

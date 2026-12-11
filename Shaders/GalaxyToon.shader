@@ -324,6 +324,7 @@ Shader "GalaxyShader/Toon"
         _LightSoftLimit("明るさの上限をなめらかに (1 を超えたら徐々に抑える)", Range(0, 1)) = 0
         _AmbientHeadSplit("環境光を頭の向きで前と後ろに分ける (陰影の向きが落ち着く)", Range(0, 1)) = 0
         _ShadowAmbientTint("影の側を空の色に寄せる (環境光の SH)", Range(0, 1)) = 0
+        _ShadowAmbientLift("影の側を環境光で明るく", Range(0, 1)) = 0
         _ReceiveShadowOffset("落ち影を受ける位置のずらし (cm、光の向きへ)", Range(0, 10)) = 0
         _AddLightIgnoreNormal("追加ライトは距離だけで明るく (面の向きを見ない)", Range(0, 1)) = 0
         _AddLightBorder("追加ライトの境界 (負=影1の境界と同じ)", Range(-1, 1)) = -1
