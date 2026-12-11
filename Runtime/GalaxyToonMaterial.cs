@@ -10,7 +10,7 @@ namespace GalaxyToon
         // 見出し → 中の項目(並び順)。どこにも入っていない項目は「その他」に出す
         public static readonly (string title, string[] props)[] Sections =
         {
-            ("基本(色・立体感)", new[] { "_BaseMap", "_BaseColor", "_BumpMap", "_BumpScale", "_Bump2Map", "_Bump2Scale", "_OcclusionMap", "_OcclusionStrength", "_CreviceAO", "_CreviceStrength", "_CreviceRadius", "_LiteMode" }),
+            ("基本(色・立体感)", new[] { "_BaseMap", "_BaseColor", "_BumpMap", "_BumpScale", "_Bump2Map", "_Bump2Scale", "_Bump2Emboss", "_OcclusionMap", "_OcclusionStrength", "_CreviceAO", "_CreviceStrength", "_CreviceRadius", "_LiteMode" }),
             ("色調補正", new[] { "_HueShift", "_Saturation", "_Brightness", "_Gamma" }),
             ("金属・つや・映り込み", new[] { "_Metallic", "_Smoothness", "_MetallicGlossMap", "_ReflectionStrength", "_ReflectionSteps", "_ClearCoat", "_ClearCoatSmoothness", "_VelvetColor", "_VelvetPower" }),
             ("ラメ・屈折 (宝石・ガラス)", new[] { "_GlitterTint", "_GlitterMask", "_GlitterScale", "_GlitterSize", "_GlitterDensity", "_GlitterSharpness", "_GlitterShadeMask", "_RefractionStrength", "_RefractionDispersion" }),

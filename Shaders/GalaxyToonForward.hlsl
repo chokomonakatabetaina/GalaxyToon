@@ -197,9 +197,10 @@ half3 GalaxyTriplanarAlbedo(float3 positionWS, float3 normalWS)
 }
 
 /// 立体感(ノーマルマップ): 凹凸の向きで陰影・ハイライト・リムが変わる。2枚目は細かい凹凸を重ねる
-half3 GalaxyToonApplyNormalMaps(float2 uv, half3 normal, float3 tangent, float3 bitangent)
+half3 GalaxyToonApplyNormalMaps(float2 uv, half3 normal, float3 tangent, float3 bitangent, out half2 detailTS)
 {
     half3 normalTS = half3(0, 0, 1);
+    detailTS = half2(0, 0);
     if (_NORMALMAP)
     {
         normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv), _BumpScale);
@@ -208,6 +209,7 @@ half3 GalaxyToonApplyNormalMaps(float2 uv, half3 normal, float3 tangent, float3 
     {
         // 1 枚目が無いバリアントでは sampler_BumpMap が消えるので、2 枚目はインラインのサンプラーで引く
         half3 normalTS2 = UnpackNormalScale(SAMPLE_TEXTURE2D(_Bump2Map, sampler_linear_repeat, uv * _Bump2Map_ST.xy + _Bump2Map_ST.zw), _Bump2Scale);
+        detailTS = normalTS2.xy;
         normalTS = normalize(half3(normalTS.xy + normalTS2.xy, normalTS.z * normalTS2.z)); // 2枚の傾きを足す(Whiteout 合成)
     }
     if (_ANIME)
@@ -652,9 +654,10 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     }
 
     // ==== 2. 法線 ====
+    half2 detailTS = half2(0, 0);
     if (_NORMALMAP || _NORMALMAP2)
     {
-        normal = GalaxyToonApplyNormalMaps(input.uv, normal, tangent, bitangent);
+        normal = GalaxyToonApplyNormalMaps(input.uv, normal, tangent, bitangent, detailTS);
     }
     if (_NET_DENT)
     {
@@ -1075,6 +1078,13 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
             half velvetLit = lerp(0.35h, 1.0h, lit1);
             color += lerp(albedo.rgb, _VelvetColor.rgb, 0.7h) * lightColor * (velvetRim * _VelvetColor.a * velvetLit);
         }
+    }
+
+    if (_NORMALMAP2 && _Bump2Emboss > 0.001h)
+    {
+        // 浮き彫り: トゥーンの平らな面でも、光の来る側の傾きを明るく・反対側を暗くする
+        half2 lightTS = half2(dot(lightDir, tangent), dot(lightDir, bitangent));
+        color *= 1.0h + dot(detailTS, lightTS / max(length(lightTS), 0.25h)) * _Bump2Emboss;
     }
 
     if (_GLITTER)

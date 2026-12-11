@@ -106,6 +106,7 @@ namespace GalaxyToon.Editor
                 { "_LiteMode", "Lite Toon Mode (color, shadow, face, eye, rim, highlight, emission, outline only; other features are not computed)" },
                 { "_Bump2Map", "Detail Normal Map (fine bumps)" },
                 { "_Bump2Scale", "Detail Normal Strength" },
+                { "_Bump2Emboss", "Detail Normal Emboss (lighter toward the light, darker away)" },
                 // 色調補正
                 { "_HueShift", "Hue Shift" },
                 { "_Saturation", "Saturation" },

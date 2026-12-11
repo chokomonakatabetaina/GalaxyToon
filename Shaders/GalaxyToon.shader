@@ -34,6 +34,7 @@ Shader "GalaxyShader/Toon"
         _CreviceRadius("奥ほど暗くの半径 (cm)", Range(0.2, 10)) = 2
         [Normal] _Bump2Map("立体感 2枚目 (細かい凹凸)", 2D) = "bump" {}
         _Bump2Scale("立体感 2枚目の強さ", Range(0, 2)) = 1
+        _Bump2Emboss("立体感 2枚目の浮き彫り (光の向きで細かい凹凸を明るく・暗く)", Range(0, 2)) = 0
         // ---- 色調補正(_COLORADJUST)
         _HueShift("色相のずらし", Range(-0.5, 0.5)) = 0
         _Saturation("彩度", Range(0, 2)) = 1

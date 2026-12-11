@@ -75,6 +75,7 @@ CBUFFER_START(UnityPerMaterial)
     half _CreviceRadius;
     float4 _Bump2Map_ST;
     half _Bump2Scale;
+    half _Bump2Emboss;
     half _HueShift;
     half _Saturation;
     half _Brightness;
