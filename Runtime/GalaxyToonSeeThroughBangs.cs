@@ -38,7 +38,7 @@ namespace GalaxyToon
         private static readonly int LocalRegionId = Shader.PropertyToID("_BangRegion");
         private readonly List<(SkinnedMeshRenderer source, SkinnedMeshRenderer copy)> copies = new List<(SkinnedMeshRenderer, SkinnedMeshRenderer)>();
         private readonly List<Material> created = new List<Material>();
-        private readonly List<Material> tipMaterials = new List<Material>();
+        private readonly List<(Material solid, Material tips, Material depth)> synced = new List<(Material, Material, Material)>();
         private readonly Dictionary<SkinnedMeshRenderer, Mesh> checkedSources = new Dictionary<SkinnedMeshRenderer, Mesh>();
         private float nextCheck;
         private readonly List<Mesh> createdMeshes = new List<Mesh>();
@@ -84,30 +84,46 @@ namespace GalaxyToon
                     var m = mats[i];
                     if (m == null || !m.name.ToLowerInvariant().Contains(hairMaterialKeyword) || !m.HasProperty("_BangFadeMode")) continue;
                     var tips = Make(m, " (Bangs Tips)");
-                    tips.SetFloat("_BangFadeMode", 2f);
-                    tips.SetFloat("_BangFadeStrength", strength);
-                    tips.SetFloat("_ZWrite", 0f);
-                    tips.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                    tips.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                    tips.renderQueue = TipsQueue + 1;
-                    // 前髪の深度だけ先に書く: 半透明側はいちばん手前の束だけが重なる(奥の層が透けて白っぽくならない)
-                    var depth = Make(tips, " (Depth)");
-                    depth.SetFloat("_ZWrite", 1f);
-                    depth.SetFloat("_SrcBlend", (float)BlendMode.Zero);
-                    depth.SetFloat("_DstBlend", (float)BlendMode.One);
-                    if (depth.HasProperty("_OutlineWidth")) depth.SetFloat("_OutlineWidth", 0f);
-                    depth.renderQueue = TipsQueue;
-                    subs.Add(i); depthMats.Add(depth); tipMats.Add(tips); tipMaterials.Add(tips);
+                    var depth = Make(m, " (Bangs Tips) (Depth)");
+                    SetUpTips(tips, depth);
+                    subs.Add(i); depthMats.Add(depth); tipMats.Add(tips);
                 }
                 if (subs.Count == 0) continue;
                 Mesh bangs = ExtractBangs(r, subs);
                 if (bangs == null) continue; // このメッシュには前髪がない(後ろ髪など): 元のまま不透明で描く
-                foreach (int i in subs) { var solid = Make(mats[i], " (Bangs Solid)"); solid.SetFloat("_BangFadeMode", 1f); mats[i] = solid; }
+                for (int k = 0; k < subs.Count; k++)
+                {
+                    var solid = Make(mats[subs[k]], " (Bangs Solid)");
+                    solid.SetFloat("_BangFadeMode", 1f);
+                    mats[subs[k]] = solid;
+                    synced.Add((solid, tipMats[k], depthMats[k]));
+                }
                 r.sharedMaterials = mats;
                 createdMeshes.Add(bangs);
                 depthMats.AddRange(tipMats);
                 copies.Add((r, CopyRenderer(r, r.name + " (Bangs Tips)", bangs, depthMats.ToArray())));
             }
+        }
+
+        /// <summary>前髪側の2枚(色・深度)を、不透明側と違う所だけ設定する。</summary>
+        private void SetUpTips(Material tips, Material depth)
+        {
+            foreach (var m in new[] { tips, depth })
+            {
+                m.SetFloat("_BangFadeMode", 2f);
+                m.SetFloat("_BangFadeStrength", strength);
+                if (m.HasProperty("_AlphaToMask")) m.SetFloat("_AlphaToMask", 0f); // 縁をなめらかにする切り抜きは、透け具合を 50% で二値にしてしまう
+            }
+            tips.SetFloat("_ZWrite", 0f);
+            tips.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            tips.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            tips.renderQueue = TipsQueue + 1;
+            // 前髪の深度だけ先に書く: 半透明側はいちばん手前の束だけが重なる(奥の層が透けて白っぽくならない)
+            depth.SetFloat("_ZWrite", 1f);
+            depth.SetFloat("_SrcBlend", (float)BlendMode.Zero);
+            depth.SetFloat("_DstBlend", (float)BlendMode.One);
+            if (depth.HasProperty("_OutlineWidth")) depth.SetFloat("_OutlineWidth", 0f);
+            depth.renderQueue = TipsQueue;
         }
 
         /// <summary>
@@ -132,7 +148,7 @@ namespace GalaxyToon
             foreach (var (_, copy) in copies) if (copy != null) Destroy(copy.gameObject);
             copies.Clear();
             checkedSources.Clear();
-            tipMaterials.Clear();
+            synced.Clear();
             BuildCopies();
         }
 
@@ -284,7 +300,14 @@ namespace GalaxyToon
             float fadeStart = Mathf.Lerp(top, tip, opaquePortion); // 付け根から opaquePortion までは透けない
             var rangeVec = new Vector4(fadeStart, tip, halfWidth, eyeForward - 0.01f);
             var regionVec = new Vector4(top, 0f, 0f, 0f);
-            foreach (var m in tipMaterials) if (m != null) m.SetFloat("_BangFadeStrength", strength); // あとから変えた強さも効かせる
+            // 不透明側にあとから入った値(影の色・焼いたマップなど)を前髪側へ写す。写さないと前髪の範囲の端で色が段になり、線に見える
+            foreach (var (solid, tips, depth) in synced)
+            {
+                if (solid == null || tips == null || depth == null) continue;
+                tips.CopyPropertiesFromMaterial(solid);
+                depth.CopyPropertiesFromMaterial(solid);
+                SetUpTips(tips, depth);
+            }
             // 後方互換のためグローバルにも入れつつ、各キャラの Renderer ごとに MaterialPropertyBlock で個別に渡す(複数キャラ対応)
             Shader.SetGlobalVector(CenterId, centerVec);
             Shader.SetGlobalVector(UpId, up);
