@@ -61,7 +61,7 @@ Varyings GalaxyToonVert(Attributes input)
     float3 softNormalWS = GalaxySoftTouchNormal(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv);
     // 頂点を動かす処理(触れるとへこむ → 濡れて縮む → 髪の揺れ)。影・深度・輪郭線のパスも同じ順で動かすので、形がずれない
     float3 positionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(GalaxySoftTouch(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv), normalWS));
-    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, input.uv);
+    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, normalWS, input.uv);
     output.positionWS = positionWS;
     output.normalWS = softNormalWS;
     output.softFxColor = half4(GalaxySoftTouchFx(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv), input.color.rg);
@@ -441,7 +441,7 @@ half4 GalaxyToonLitFallback(Varyings input, half4 albedo, half3 normal, half3 vi
 /// 体の自己影も同じたどり方で、長さ・厚みを大きくして使う(顎の下・腕から胴・前髪から額。len・thickness は m)
 half GalaxyScreenShadow(float3 positionWS, float4 positionCS, half3 lightDir, half3 normal, float2 meshUV, float len, float thickness)
 {
-    float zShift = abs(_ZOffsetCm) > 1e-4h ? _ZOffsetCm * 0.01 * SAMPLE_TEXTURE2D_LOD(_ZOffsetMask, sampler_linear_repeat, meshUV, 0).r : 0;
+    float zShift = GalaxyZShift(positionWS, normal, meshUV);
     bool perspective = _PerspectiveRemoval > 0.001h && _PerspectiveCenter.w > 0.5;
     float3 start = positionWS + normal * 0.002;
     half occluded = 0.0h;

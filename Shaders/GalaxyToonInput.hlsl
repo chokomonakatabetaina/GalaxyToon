@@ -549,8 +549,16 @@ half4 GalaxyIlmLut(float2 uv, int column)
     return SAMPLE_TEXTURE2D_LOD(_IlmLut, sampler_point_clamp, float2((column + 0.5) / 4.0, 1.0 - (id + 0.5) / 8.0), 0);
 }
 
+/// 深度だけ手前へずらす量(m)。面がカメラを向いていないほど減らす(斜めから見て、奥の目や眉が鼻筋・顔の輪郭を突き抜けない)
+float GalaxyZShift(float3 positionWS, float3 normalWS, float2 uv)
+{
+    if (abs(_ZOffsetCm) <= 1e-4h) return 0;
+    half facing = smoothstep(0.35h, 0.75h, dot(normalize(normalWS), GetWorldSpaceNormalizeViewDir(positionWS)));
+    return _ZOffsetCm * 0.01 * SAMPLE_TEXTURE2D_LOD(_ZOffsetMask, sampler_linear_repeat, uv, 0).r * facing;
+}
+
 /// クリップ空間の仕上げ: 深度だけ手前へずらす(xy は変えない)と、遠近の除去(頭の中心の奥行きで画面に写す)。影のパスでは使わない
-float4 GalaxyClipAdjust(float4 positionCS, float3 positionWS, float2 uv)
+float4 GalaxyClipAdjust(float4 positionCS, float3 positionWS, float3 normalWS, float2 uv)
 {
     if (_PerspectiveRemoval > 0.001h && _PerspectiveCenter.w > 0.5)
     {
@@ -558,11 +566,11 @@ float4 GalaxyClipAdjust(float4 positionCS, float3 positionWS, float2 uv)
         if (centerW > 1e-4) positionCS.xy = lerp(positionCS.xy, positionCS.xy * (positionCS.w / centerW), _PerspectiveRemoval);
     }
 
-    if (abs(_ZOffsetCm) > 1e-4h)
+    float zShift = GalaxyZShift(positionWS, normalWS, uv);
+    if (abs(zShift) > 1e-6)
     {
-        half mask = SAMPLE_TEXTURE2D_LOD(_ZOffsetMask, sampler_linear_repeat, uv, 0).r;
         float3 viewPos = TransformWorldToView(positionWS);
-        viewPos.z += _ZOffsetCm * 0.01 * mask; // ビュー空間はカメラの前が -z。+ でカメラへ近づく
+        viewPos.z += zShift; // ビュー空間はカメラの前が -z。+ でカメラへ近づく
         float4 shifted = TransformWViewToHClip(viewPos);
         if (shifted.w > 1e-5) positionCS.z = shifted.z / shifted.w * positionCS.w;
     }

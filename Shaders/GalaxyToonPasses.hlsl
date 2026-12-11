@@ -98,7 +98,7 @@ GalaxyToonSimpleVaryings GalaxyToonOutlineVert(GalaxyToonOutlineAttributes input
         float3 toCamDir = SafeNormalize(GetCameraPositionWS() - positionWS);
         positionWS -= toCamDir * (_OutlineZOffset * 0.01);
     }
-    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, input.uv);
+    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, normalWS, input.uv);
     if (_OutlineWidth <= 0.0) output.positionCS = float4(0, 0, 0, 0); // 輪郭線なし: 全頂点を1点に潰して描かない
     output.uv = uv;
     output.normalWS = normalWS;
@@ -210,7 +210,7 @@ GalaxyToonSimpleVaryings GalaxyToonDepthVert(GalaxyToonSimpleAttributes input)
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     float3 depthPositionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(GalaxySoftTouch(TransformObjectToWorld(input.positionOS.xyz), TransformObjectToWorldNormal(input.normalOS), input.uv), TransformObjectToWorldNormal(input.normalOS)));
-    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(depthPositionWS), depthPositionWS, input.uv);
+    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(depthPositionWS), depthPositionWS, TransformObjectToWorldNormal(input.normalOS), input.uv);
     output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
     output.normalWS = TransformObjectToWorldNormal(input.normalOS);
     output.positionOS = input.positionOS.xyz;
@@ -297,7 +297,7 @@ GalaxyMotionVaryings GalaxyToonMotionVert(GalaxyMotionAttributes input)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
     float3 currentWS = GalaxyMotionDeform(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv);
-    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(currentWS), currentWS, input.uv);
+    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(currentWS), currentWS, normalWS, input.uv);
     output.currentCS = GalaxyMotionPerspective(mul(_NonJitteredViewProjMatrix, float4(currentWS, 1.0)), _NonJitteredViewProjMatrix);
     float3 previousOS = unity_MotionVectorsParams.x == 1 ? input.positionOld : input.positionOS.xyz;
     float3 previousWS = GalaxyMotionDeformPrev(mul(UNITY_PREV_MATRIX_M, float4(previousOS, 1.0)).xyz, normalWS, input.uv);
@@ -344,7 +344,7 @@ GalaxyObjectIdVaryings GalaxyToonObjectIdVert(GalaxyObjectIdAttributes input)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
     float3 positionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(GalaxySoftTouch(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv), normalWS));
-    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, input.uv);
+    output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, normalWS, input.uv);
     output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
     output.positionOS = input.positionOS.xyz;
     return output;
