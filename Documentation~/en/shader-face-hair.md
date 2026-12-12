@@ -26,7 +26,7 @@ Removes small shadows around the nose and cheeks for clean, anime-like face shad
 | Use SDF Face Shadow | When ON, the shadow shape for each light angle comes from an SDF shadow map |
 | SDF Face Shadow | The SDF shadow map. R = shadow border with light from the right, G = from the left |
 | SDF Pitch | How much the shadow shape changes when the sun is high or low |
-| SDF Ignore Cast Shadow | The more the face faces the camera, the less cast shadow (from the nose, etc.) is laid over the SDF shadow. Restored in profile |
+| SDF Ignore Cast Shadow | Reduces scene shadows most in front view and restores them in profile. Screen-space contact and self shadows can streak across the cheeks even in profile, so this control reduces them equally from every angle. Set to 1 to remove them or 0 for full strength. Hair shadows and the character shadow map remain independent. |
 
 ### How to use
 

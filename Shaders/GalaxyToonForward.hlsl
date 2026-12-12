@@ -790,8 +790,14 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     lambert *= lerp(1.0h, castShadow, _CastShadowAmount);
     if (_CONTACT_SHADOW)
     {
-        // 接地影・自己影は使うと決めて足す影なので、シーンの落ち影を受けない設定(_CastShadowAmount=0)でも掛ける
-        if (_LightSource < 1.5h) lambert *= GalaxyContactShadow(input.positionWS, input.positionCS, lightDir, normal, input.uv);
+        // 画面深度では横顔でも前髪や唇が頬・顎に長い影を引く。SDF の落ち影抑制はここでは視線の角度によらず効かせる。
+        // シーンの _CastShadowAmount とは独立。短い髪の影とキャラ専用の影は別に掛ける。
+        half ignoreScreenShadow = _FACE_SDF ? saturate(_FaceSdfIgnoreShadow) : 0.0h;
+        if (_LightSource < 1.5h && ignoreScreenShadow < 1.0h)
+        {
+            half contact = GalaxyContactShadow(input.positionWS, input.positionCS, lightDir, normal, input.uv);
+            lambert *= lerp(contact, 1.0h, ignoreScreenShadow);
+        }
     }
     // キャラ専用のシャドウマップ(あれば)。使うと決めて足す影なので、シーンの落ち影を受けない設定(_CastShadowAmount=0)でも掛ける。
     // 明暗境界のすぐ明るい側は、シーンの落ち影と同じく弱める
