@@ -68,6 +68,7 @@ Press a button named after a body part or material to fill in matching values at
 | Row | Contents |
 |---|---|
 | Character | Basic settings per body part (skin, face, hair, ...). Sets shadow, rim, outline, and other values |
+| Character Surfaces | Soft Face Shadow, Silver Hair Sheen, Amber Iris, and Dark Armor settings for the corresponding materials |
 | Environment | For buildings and props. Receives scene lights, ambient light, and shadows. No outline |
 | Skin / Cloth Surface | Overwrites only the surface look: sweat, wet, fabric, latex, leather, ... |
 | Add (on top of current) | Adds only sweat, liquid, dirt, or effects without changing other values. Can be stacked |

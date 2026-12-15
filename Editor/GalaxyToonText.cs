@@ -138,6 +138,7 @@ namespace GalaxyToon.Editor
                 { "_Shade1Tint", "Shadow 1 Color (A = opacity)" },
                 { "_Shade1Edge", "Shadow 1 Border" },
                 { "_Shade1Soft", "Shadow 1 Blur" },
+                { "_DiffuseRoundness", "Lit-Side Form Shading" },
                 { "_Shade2Tint", "Shadow 2 Color (A = opacity)" },
                 { "_Shade2Edge", "Shadow 2 Border" },
                 { "_Shade2Soft", "Shadow 2 Blur" },
@@ -241,6 +242,7 @@ namespace GalaxyToon.Editor
                 { "_AnisoSharpness", "Anisotropic Sharpness" },
                 { "_AnisoBorder", "Anisotropic Border" },
                 { "_AnisoBlur", "Anisotropic Blur" },
+                { "_AnisoSoftLobe", "Hair Highlight Gradation (0 = band, 1 = smooth sheen)" },
                 { "_AnisoShadowMask", "Hide Anisotropic Highlight in Shadow" },
                 { "_AnisoJitterStrength", "Angel Ring Strand Jitter Strength (wavy highlight along hair strands)" },
                 { "_AnisoJitterScale", "Angel Ring Strand Jitter Density (strands per UV unit)" },
@@ -517,6 +519,10 @@ namespace GalaxyToon.Editor
         private static readonly Dictionary<string, (string name, string tooltip)> PresetEn = new Dictionary<string, (string, string)>
         {
             // キャラ
+            { "やわらかい顔影", ("Soft Face Shadow", "Warm fringe shadows and a soft cheek gradient. Set the blush coordinates to the cheek UVs.") },
+            { "銀髪のツヤ", ("Silver Hair Sheen", "Broad soft highlights and cool strand shadows on a silver base. Set anisotropy direction to match the hair UVs.") },
+            { "琥珀の瞳", ("Amber Iris", "Upper lid shadow, a warm lower iris reflection and a small catchlight. Set the eye rectangles to the iris UVs.") },
+            { "黒装甲の反射", ("Dark Armor", "Painted metal with a sharp coat reflection and a narrow light-facing rim. Use a dark base color.") },
             { "肌", ("Skin", "Soft single shadow (reddish), weak rim, thin outline.") },
             { "顔", ("Face", "Same colors as skin, removes small shadows on the face (Flatten Face Shading 0.8). Add GalaxyToonFace to the character to follow the head direction.") },
             { "髪", ("Hair", "Crisp two-step shadow, an angel ring along the strands, thin rim, outline. If the ring runs vertically, switch the anisotropic highlight direction. To make bangs see-through, add it to the character from the menu Tools/GalaxyToon/前髪を透過する (see-through bangs).") },

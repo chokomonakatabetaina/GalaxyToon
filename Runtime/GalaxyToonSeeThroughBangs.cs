@@ -41,6 +41,7 @@ namespace GalaxyToon
         private readonly List<(Material solid, Material tips, Material depth)> synced = new List<(Material, Material, Material)>();
         private readonly Dictionary<SkinnedMeshRenderer, Mesh> checkedSources = new Dictionary<SkinnedMeshRenderer, Mesh>();
         private float nextCheck;
+        private bool hairMoved;
         private readonly List<Mesh> createdMeshes = new List<Mesh>();
         private Transform head;
         private Vector3 upInHead, forwardInHead;
@@ -93,7 +94,7 @@ namespace GalaxyToon
                 if (bangs == null) continue; // このメッシュには前髪がない(後ろ髪など): 元のまま不透明で描く
                 for (int k = 0; k < subs.Count; k++)
                 {
-                    var solid = Make(mats[subs[k]], " (Bangs Solid)");
+                    var solid = mats[subs[k]].name.EndsWith(" (Bangs Solid)") ? mats[subs[k]] : Make(mats[subs[k]], " (Bangs Solid)"); // 作り直しでは前の不透明側をそのまま使う
                     solid.SetFloat("_BangFadeMode", 1f);
                     mats[subs[k]] = solid;
                     synced.Add((solid, tipMats[k], depthMats[k]));
@@ -143,9 +144,24 @@ namespace GalaxyToon
             return false;
         }
 
+        /// <summary>髪のメッシュの頂点を、メッシュを替えずに書き換えたときに呼ぶ(変形ツールなど)。前髪の複製を作り直す。</summary>
+        public void MarkHairChanged(SkinnedMeshRenderer source)
+        {
+            if (source == null || !checkedSources.ContainsKey(source)) return;
+            hairMoved = true;
+            nextCheck = Mathf.Min(nextCheck, Time.unscaledTime + 0.1f);
+        }
+
         private void RebuildCopies()
         {
-            foreach (var (_, copy) in copies) if (copy != null) Destroy(copy.gameObject);
+            hairMoved = false;
+            foreach (var (_, copy) in copies)
+            {
+                if (copy == null) continue;
+                Destroy(copy.sharedMesh);
+                Destroy(copy.gameObject);
+            }
+            foreach (var (_, tips, depth) in synced) { Destroy(tips); Destroy(depth); }
             copies.Clear();
             checkedSources.Clear();
             synced.Clear();
@@ -162,7 +178,8 @@ namespace GalaxyToon
             Vector3[] posePos = baked.vertices;
             Destroy(baked);
             Vector3 up = transform.up, fwd = transform.forward;
-            float top = eyeHeight + hairlineAboveEyes + 0.02f, front = eyeForward - 0.03f, width = halfWidth + 0.02f;
+            // 余裕は揺れもの・待機モーションで毛束が範囲へ入ってくる分(足りないと不透明側だけ消えて穴があく)
+            float top = eyeHeight + hairlineAboveEyes + 0.06f, front = eyeForward - 0.06f, width = halfWidth + 0.06f;
             bool In(int v)
             {
                 Vector3 d = r.transform.TransformPoint(posePos[v]) - head.position;
@@ -291,7 +308,7 @@ namespace GalaxyToon
             if (Time.unscaledTime >= nextCheck)
             {
                 nextCheck = Time.unscaledTime + 0.5f;
-                if (HairChanged()) RebuildCopies();
+                if (hairMoved || HairChanged()) RebuildCopies();
             }
             Vector3 up = head.rotation * upInHead, forward = head.rotation * forwardInHead;
             float activeFlag = copies.Count > 0 ? 1f : 0f;

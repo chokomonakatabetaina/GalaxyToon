@@ -23,6 +23,17 @@ Basic settings per body part. Start character materials here.
 | Metal | Strong highlight and rim, dark shadow. Put a metal sphere texture in MatCap to look even more metallic |
 | Face Parts | Eyes, teeth, tongue, eyelashes, etc. Almost no shadow and no outline |
 
+## Character Surfaces
+
+| Preset | Material and controls |
+|---|---|
+| Soft Face Shadow | Warm cheek shadows. Adjust Lit-Side Form Shading for the cheek gradient and set both cheek UV positions for blush. |
+| Silver Hair Sheen | Broad and narrow highlights on a silver base. Match the anisotropic direction to the hair UVs and adjust Hair Highlight Gradation for a softer band. |
+| Amber Iris | Set the iris UV rectangles for the upper lid shadow and golden reflection. Apply over Soft Face Shadow when the eyes share the face material. |
+| Dark Armor | Start with a charcoal base. Adjust the light-facing edge under Rim Light and the reflected surroundings under Metallic / Smoothness / Reflection. |
+
+The face receives URP main-light shadows. For independent control over fringe shadow length and softness, enable the hair shadow Renderer Feature described in [Face and hair](shader-face-hair.md).
+
 ## Character Finish
 
 Adds a feature without changing other values.

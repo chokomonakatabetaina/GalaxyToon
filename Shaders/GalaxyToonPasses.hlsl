@@ -356,12 +356,13 @@ half4 GalaxyToonObjectIdFrag(GalaxyObjectIdVaryings input) : SV_Target
     // 深度のパスと同じ所を消す(消えた所に画面の線が出ない)
     GalaxyNearFade(TransformObjectToWorld(input.positionOS), input.positionCS);
     GalaxyToonClip(GalaxyToonAlbedo(input.uv).a);
-    GalaxyBangSolidClip(TransformObjectToWorld(input.positionOS));
+    // 前髪の範囲は消さず、線にしない印(アルファ 0)を付ける: 消すと奥の顔の番号が見えて、範囲の境目に線が出る
+    half bangRegion; GalaxyBangFade(TransformObjectToWorld(input.positionOS), bangRegion);
     GalaxyDissolve(input.uv, input.positionOS);
     // 番号を色にする(0 なら地の色から。同じ色の物は同じ番号になる)
     float id = _ObjectId > 0.5 ? _ObjectId : dot(_BaseColor.rgb, float3(255.0, 65025.0, 16581375.0)) + 1.0;
     float3 h = frac(sin(float3(id * 12.9898, id * 78.233, id * 37.719)) * 43758.5453);
-    return half4(h, 1.0);
+    return half4(h, 1.0 - bangRegion);
 }
 #endif
 

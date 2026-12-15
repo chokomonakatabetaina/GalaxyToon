@@ -68,6 +68,7 @@ Shader "GalaxyShader/Toon"
         _Shade1Tint("影1の色 (A=濃さ)", Color) = (0.82, 0.76, 0.85, 1)
         _Shade1Edge("影1の境界", Range(0, 1)) = 0.5
         _Shade1Soft("影1のぼかし", Range(0, 1)) = 0.1
+        _DiffuseRoundness("明るい側の丸み (段影を残して面の向きで濃淡を付ける)", Range(0, 1)) = 0
         _Shade2Tint("影2の色 (A=濃さ)", Color) = (0.68, 0.6, 0.74, 0)
         _Shade2Edge("影2の境界", Range(0, 1)) = 0.3
         _Shade2Soft("影2のぼかし", Range(0, 1)) = 0.1
@@ -219,13 +220,14 @@ Shader "GalaxyShader/Toon"
         _AnisoSharpness("異方性ハイライトの細さ", Range(1, 200)) = 40
         _AnisoBorder("異方性ハイライトの境界", Range(0, 1)) = 0.5
         _AnisoBlur("異方性ハイライトのぼかし", Range(0, 1)) = 0.1
+        _AnisoSoftLobe("毛束のツヤの階調 (0=帯、1=なめらかな光沢)", Range(0, 1)) = 0
         _AnisoShadowMask("異方性ハイライトを影の側では消す", Range(0, 1)) = 0.5
         _AnisoJitterStrength("天使の輪の毛束ギザギザ強さ (毛束に沿って上下に波打つ)", Range(0, 0.5)) = 0
         _AnisoJitterScale("天使の輪の毛束ギザギザ細かさ (UV 1 あたりの束数)", Range(5, 150)) = 35
         [HDR] _Aniso2Color("天使の輪 2本目の色 (A=強さ。サブの細いハイライト帯)", Color) = (1, 1, 1, 0)
         _Aniso2Shift("天使の輪 2本目の位置ずらし", Range(-1, 1)) = 0.18
         _Aniso2Sharpness("天使の輪 2本目の細さ", Range(1, 200)) = 90
-        [Enum(Anisotropic, 0, MatCap, 1, UV2Band, 2, HairMapR, 3)] _RingMode("天使の輪の作り方 (異方性=髪の流れと光 / マットキャップ=見る向きで決まる輪 / UV2 の帯=メッシュの 2 番目の UV で帯を引く / 髪の陰影マップの R=異方性の輪を描いた範囲だけに出す)", Float) = 0
+        [Enum(Anisotropic, 0, MatCap, 1, UV2Band, 2, HairMapR, 3, VertexRing, 4)] _RingMode("天使の輪の作り方 (異方性=髪の流れと光 / マットキャップ=見る向きで決まる輪 / UV2 の帯=メッシュの 2 番目の UV で帯を引く / 髪の陰影マップの R=異方性の輪を描いた範囲だけに出す / 頂点の輪=UV4 の x に持たせた範囲だけに出す)", Float) = 0
         [ToggleUI] _HairMapOn("髪の陰影マップ (HM) を使う", Float) = 0
         [NoScaleOffset] _HairMap("髪の陰影マップ (HM。G=束の影: 暗いほど影 / R=天使の輪の範囲。リニアで読む)", 2D) = "gray" {}
         _HairMapNeutral("HM の中立点 (G がこの値で光のまま。上げると影が増える)", Range(0, 1)) = 0.4

@@ -453,6 +453,7 @@ namespace GalaxyToon.Editor
                     if (p == "_RampNightAmount") m.SetFloat("_RampDayNight", 1f);
                     break;
                 case "_AnisoCenterShape":
+                case "_AnisoSoftLobe":
                     m.SetColor("_AnisoColor", Color.white);
                     break;
                 case "_SpecularAA":

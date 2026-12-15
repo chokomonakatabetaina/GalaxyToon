@@ -104,6 +104,7 @@ CBUFFER_START(UnityPerMaterial)
     half _ShadowBiasStrength;
     half _Shade1Edge;
     half _Shade1Soft;
+    half _DiffuseRoundness;
     half4 _Shade2Tint;
     half _Shade2Edge;
     half _Shade2Soft;
@@ -181,6 +182,7 @@ CBUFFER_START(UnityPerMaterial)
     half _AnisoDirection;
     half _AnisoShadowMask;
     half _AnisoJitterStrength;
+    half _AnisoSoftLobe;
     half _AnisoJitterScale;
     half4 _Aniso2Color;
     half _Aniso2Shift;

@@ -29,6 +29,7 @@ struct Attributes
     float4 tangentOS : TANGENT;
     float2 uv : TEXCOORD0;
     float2 lightmapUV : TEXCOORD1;
+    float ringMask : TEXCOORD3;      // 頂点に持たせた天使の輪の範囲(UV4 の x。_RingMode=頂点の輪のときだけ使う)
     float3 shadowNormalTS : TEXCOORD6; // 影だけに使う法線(接空間。UV7。_ShadowNormalOn のときだけ使う)
     half4 color : COLOR;   // 頂点カラー(影の出やすさ R・境界のずらし G。メッシュに無ければ白)
     UNITY_VERTEX_INPUT_INSTANCE_ID // GPU インスタンシング(RenderMeshInstanced)用
@@ -47,7 +48,7 @@ struct Varyings
         float2 lightmapUV : TEXCOORD6;
     #endif
     half4 softFxColor : TEXCOORD7; // xy=触れるとへこむの見た目(x=近づくものの影 y=押した強さ) zw=頂点カラーの R(影の出やすさ)・G(境界のずらし)
-    float2 uv2 : TEXCOORD8;        // 2 番目の UV(天使の輪の帯)
+    float3 uv2 : TEXCOORD8;        // xy=2 番目の UV(天使の輪の帯) z=頂点の輪の範囲
     float3 shadowNormalWS : TEXCOORD9; // 影だけに使う法線(ワールド。無ければ 0)
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
@@ -65,7 +66,7 @@ Varyings GalaxyToonVert(Attributes input)
     output.positionWS = positionWS;
     output.normalWS = softNormalWS;
     output.softFxColor = half4(GalaxySoftTouchFx(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv), input.color.rg);
-    output.uv2 = input.lightmapUV;
+    output.uv2 = float3(input.lightmapUV, input.ringMask);
     output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
     output.fogFactor = ComputeFogFactor(output.positionCS.z);
     output.positionOS = input.positionOS.xyz;
@@ -502,18 +503,17 @@ half GalaxyCharacterShadow(float3 positionWS, half3 normal)
     float4 coord = mul(_GalaxyCharShadowMatrix, float4(positionWS + normal * offset, 1.0));
     coord.xyz /= max(coord.w, 1e-5);
     if (any(coord.xy < 0) || any(coord.xy > 1)) return 1.0h;
-    float2 spacing = _GalaxyCharShadowParams.y * _GalaxyCharShadowParams.z;
+    // 7x7 のテント(16 回): 影の画像の画素をすき間なく拾う。間をあけた 9 回では、ぼかしの中が段になり、アニメ塗りで切ると縁が点々・段々になる
+    float tentTexel = _GalaxyCharShadowParams.y * max(_GalaxyCharShadowParams.z, 0.5) / 3.5;
+    real weights[16]; real2 uvs[16];
+    SampleShadow_ComputeSamples_Tent_7x7(float4(tentTexel, tentTexel, 1.0 / tentTexel, 1.0 / tentTexel), coord.xy, weights, uvs);
     half sum = 0;
     [unroll]
-    for (int y = -1; y <= 1; y++)
+    for (int i = 0; i < 16; i++)
     {
-        [unroll]
-        for (int x = -1; x <= 1; x++)
-        {
-            sum += SAMPLE_TEXTURE2D_SHADOW(_GalaxyCharShadowMap, sampler_LinearClampCompare, float3(coord.xy + float2(x, y) * spacing, coord.z));
-        }
+        sum += weights[i] * SAMPLE_TEXTURE2D_SHADOW(_GalaxyCharShadowMap, sampler_LinearClampCompare, float3(uvs[i], coord.z));
     }
-    return lerp(1.0h, sum / 9.0h, (half)_GalaxyCharShadowParams.x);
+    return lerp(1.0h, sum, (half)_GalaxyCharShadowParams.x);
 }
 
 /// 星空(マントの裏など): 画面に貼りつく星を 3 層、層ごとに視線で少しずらし(奥行き)、ゆっくり瞬かせる。星雲の色を薄く重ねる
@@ -858,6 +858,12 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     half3 shadeBase = _ShadeMapOn > 0.5h ? SAMPLE_TEXTURE2D(_ShadeMap, sampler_linear_repeat, input.uv).rgb : albedo.rgb;
     half lit1;
     half3 color = GalaxyToonShade(albedo.rgb, shadeBase, lambert, strength, rampRowV, lit1);
+    // 明部の中に面の丸みを残す。影マスク・SDF は段の形だけを決め、描いた落ち影に二重の陰影を足さない。
+    if (_DiffuseRoundness > 0.0h && _LightSource < 1.5h)
+    {
+        half formLight = saturate(dot(shadeNormal, lightDir) * 0.5h + 0.5h);
+        color *= lerp(1.0h, formLight, _DiffuseRoundness * lit1 * strength);
+    }
     // 漫画調の影：影の所を、ベタではなくハッチング（斜線。暗いほど交差の線を足す）か網点（暗いほど大きな点）で塗る。画面の座標で
     if (_MangaStyle > 0.5h)
     {
@@ -1017,7 +1023,12 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         // 形を正面ほど丸く・縁ほど細長く: 見る向きに近い所は鋭さを上げて短く、縁は下げて流れに沿って伸ばす
         half centerShape = lerp(1.0h, lerp(0.6h, 1.6h, saturate(dot(normal, viewDir))), _AnisoCenterShape);
         half aniso = GalaxyStrandLobe(th, _AnisoSharpness * lerp(1.0h, 2.5h, hairWet) * centerShape, thWidth);
-        if (_RingMode > 2.5h)
+        if (_RingMode > 3.5h)
+        {
+            // 頂点の輪の範囲: 毛束どうしが UV を共有していても、頂点ごとに帯を持てる
+            aniso *= saturate(input.uv2.z);
+        }
+        else if (_RingMode > 2.5h)
         {
             // 髪の陰影マップの R: 異方性の輪を、描いた範囲(頭の上の帯)だけに出す。影の中では下の _AnisoShadowMask で消える
             aniso *= hairMapR;
@@ -1050,14 +1061,16 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         }
         else
         {
-            color += _AnisoColor.rgb * lightColor * GalaxyTooning(aniso, _AnisoBorder, _AnisoBlur) * anisoMask;
+            half ring = lerp(GalaxyTooning(aniso, _AnisoBorder, _AnisoBlur), aniso, _AnisoSoftLobe);
+            color += _AnisoColor.rgb * lightColor * ring * anisoMask;
         }
         // 2本目のサブ天使の輪(2段のハイライト帯)
         if (_Aniso2Color.a > 0.001h)
         {
             half aniso2 = GalaxyStrandLobe(th2, _Aniso2Sharpness * lerp(1.0h, 2.0h, hairWet), th2Width);
             half aniso2Mask = _Aniso2Color.a * hairClump * lerp(1.0h, lit1, _AnisoShadowMask);
-            color += _Aniso2Color.rgb * lightColor * GalaxyTooning(aniso2, _AnisoBorder, _AnisoBlur * 0.7h) * aniso2Mask;
+            half ring2 = lerp(GalaxyTooning(aniso2, _AnisoBorder, _AnisoBlur * 0.7h), aniso2, _AnisoSoftLobe);
+            color += _Aniso2Color.rgb * lightColor * ring2 * aniso2Mask;
         }
     }
 
