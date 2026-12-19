@@ -58,6 +58,7 @@ Shader "GalaxyShader/Toon"
         // ---- ライト(主光源の選び方・明るさの上限下限・環境光・追加ライト)
         [Enum(CharacterLight, 0, SceneMainLight, 1, BakedLightAndShadowOnly, 2)] _LightSource("主光源", Float) = 0
         _LightFloor("明るさの下限", Range(0, 1)) = 0.05
+        [ToggleUI] _LightCeilingOn("明るさの上限を使う", Float) = 1
         _LightCeiling("明るさの上限", Range(0, 10)) = 1
         _LightGray("ライトの色を無視", Range(0, 1)) = 0
         _AmbientStrength("環境光の強さ", Range(0, 1)) = 0
@@ -150,6 +151,7 @@ Shader "GalaxyShader/Toon"
         [HDR] _EyeSparkleColor("きらめきの色 (A=強さ)", Color) = (1, 1, 1, 0)
         _EyeSparkleScale("きらめきの数", Range(1, 8)) = 3
         _EyeSparkleSpeed("きらめきの速さ", Range(0, 6)) = 1.5
+        _EyeSparkleOrbit("瞳を1周するきらめき (強さ)", Range(0, 1)) = 0
         // まぶたの影: 瞳の上の縁に、まぶたが落とす柔らかい暗い帯(目が貼りついて見えない)
         _EyeLidShadowColor("まぶたの影の色 (A=強さ)", Color) = (0.28, 0.2, 0.32, 0.45)
         _EyeIrisRadius("瞳の大きさ (瞳の UV の範囲の半分を 1。まぶたの影・光の溜まりの位置)", Range(0.1, 1)) = 0.5

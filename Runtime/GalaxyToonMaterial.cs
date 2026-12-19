@@ -15,12 +15,12 @@ namespace GalaxyToon
             ("金属・つや・映り込み", new[] { "_Metallic", "_Smoothness", "_MetallicGlossMap", "_ReflectionStrength", "_ReflectionSteps", "_ClearCoat", "_ClearCoatSmoothness", "_VelvetColor", "_VelvetPower" }),
             ("ラメ・屈折 (宝石・ガラス)", new[] { "_GlitterTint", "_GlitterMask", "_GlitterScale", "_GlitterSize", "_GlitterDensity", "_GlitterSharpness", "_GlitterShadeMask", "_RefractionStrength", "_RefractionDispersion" }),
             ("トライプラナー (UV なしで貼る)", new[] { "_UseTriplanar", "_TriplanarScale", "_TriplanarBlend" }),
-            ("ライト", new[] { "_LightSource", "_LightFloor", "_LightCeiling", "_LightGray", "_AmbientStrength", "_AdditionalLightStrength", "_FillLightColor", "_BakedSteps" }),
+            ("ライト", new[] { "_LightSource", "_LightFloor", "_LightCeilingOn", "_LightCeiling", "_LightGray", "_AmbientStrength", "_AdditionalLightStrength", "_FillLightColor", "_BakedSteps" }),
             ("影", new[] { "_Shade1Tint", "_Shade1Edge", "_Shade1Soft", "_DiffuseRoundness", "_Shade2Tint", "_Shade2Edge", "_Shade2Soft", "_Shade3Tint", "_Shade3Edge", "_Shade3Soft", "_ShadeAmountMap", "_ShadeMap", "_ShadowBiasMask", "_ShadowBiasStrength", "_ShadowRampTex", "_ShadowRampRows", "_ShadowRampRow", "_RampIdMap", "_CastShadowAmount", "_SkirtShadowReceive", "_ShadowTerminatorFade", "_EdgeSmooth", "_ShadowPattern", "_ShadowPatternColor", "_ShadowPatternDensity", "_ShadowPatternWidth", "_MangaStyle", "_MangaSpacing", "_MangaAngle", "_MangaWidth" }),
             ("アニメ塗り (日本のアニメ調)", new[] { "_AnimeMode", "_AnimeHardness", "_AnimeShadowHue", "_AnimeShadowSat", "_AnimeShadowValue", "_AnimeEdgeColor", "_AnimeEdgeWidth", "_AnimeFlatLight", "_AnimeFlatNormal", "_AnimeFlatTexture", "_AnimeFlatMip", "_AnimeNoGloss" }),
             ("SSS (肌・薄肉の血色と透け)", new[] { "_UseSss", "_SssColor", "_SssEdgeWidth", "_SssShadowBleed", "_SssTranslucency", "_SssDistortion", "_SssPower", "_SssFrontScatter", "_ThicknessMap" }),
             ("顔", new[] { "_FaceShading", "_FaceSphere", "_FaceCylinder", "_UseFaceSdf", "_FaceSdfTex", "_FaceSdfPitch", "_FaceSdfIgnoreShadow" }),
-            ("瞳 (奥行き・ハイライト・うるうる・きらめき)", new[] { "_UseEye", "_EyeRect1", "_EyeRect2", "_EyeParallax", "_EyeOffset", "_EyeLimit", "_EyeHighlightColor", "_EyeHighlightPos", "_EyeHighlightSize", "_EyeWet", "_EyeSparkleColor", "_EyeSparkleScale", "_EyeSparkleSpeed", "_EyeIrisRadius", "_EyeLidShadowColor", "_EyeLidShadowWidth", "_EyeLidShadowSoft", "_EyeCausticColor", "_EyeCausticSize" }),
+            ("瞳 (奥行き・ハイライト・うるうる・きらめき)", new[] { "_UseEye", "_EyeRect1", "_EyeRect2", "_EyeParallax", "_EyeOffset", "_EyeLimit", "_EyeHighlightColor", "_EyeHighlightPos", "_EyeHighlightSize", "_EyeWet", "_EyeSparkleColor", "_EyeSparkleScale", "_EyeSparkleSpeed", "_EyeSparkleOrbit", "_EyeIrisRadius", "_EyeLidShadowColor", "_EyeLidShadowWidth", "_EyeLidShadowSoft", "_EyeCausticColor", "_EyeCausticSize" }),
             ("頬染め (照れ)", new[] { "_BlushAmount", "_BlushColor", "_BlushUV", "_BlushSize", "_BlushSoft", "_BlushLines", "_FaceGloom", "_FaceGloomColor", "_FaceGloomTop", "_FaceGloomBottom" }),
             ("毛先のグラデーション", new[] { "_TipColor", "_TipAxis", "_TipStart", "_TipEnd" }),
             ("髪の揺れ", new[] { "_HairSway" }),
@@ -152,6 +152,22 @@ namespace GalaxyToon
                     ("_RimFalloff", 3.2f), ("_RimLightAlign", 0.88f), ("_OutlineWidth", 0.03f) },
                 Colors = new[] { ("_Shade1Tint", new Color(0.62f, 0.65f, 0.73f, 1f)), ("_Shade2Tint", Color.clear),
                     ("_SpecularColor", new Color(0.92f, 0.94f, 1f, 0.24f)), ("_RimColor", new Color(0.83f, 0.90f, 1f, 0.28f)) } },
+            new Preset { Name = "リアル調の肌", Tooltip = "段を作らないなだらかな影、影の境目に赤いにじみ、肌の透け、地の色に近い細い輪郭線。",
+                Floats = new[] {
+                    ("_Shade1Edge", 0.5f), ("_Shade1Soft", 0.3f), ("_DiffuseRoundness", 0.35f),
+                    ("_UseSss", 1f), ("_SssEdgeWidth", 0.2f), ("_SssShadowBleed", 0.3f), ("_SssTranslucency", 0.6f),
+                    ("_OutlineWidth", 0.02f), ("_OutlineTexBlend", 0.9f), ("_RimFalloff", 6f) },
+                Colors = new[] { ("_Shade1Tint", new Color(0.93f, 0.74f, 0.70f, 1f)), ("_Shade2Tint", Color.clear),
+                    ("_SssColor", new Color(1f, 0.35f, 0.25f, 0.55f)), ("_SpecularColor", Color.clear), ("_RimColor", new Color(1f, 0.95f, 0.9f, 0.08f)) } },
+            new Preset { Name = "リアル調の髪", Tooltip = "なだらかな影、毛筋に沿って割れる細いつや、明るい毛先、地の色に近い細い輪郭線。毛筋の陰影マップ（_HairMap）があれば重ねます。",
+                Floats = new[] {
+                    ("_Shade1Edge", 0.5f), ("_Shade1Soft", 0.25f), ("_DiffuseRoundness", 0.4f),
+                    ("_RingMode", 0f), ("_AnisoUseRamp", 0f), ("_AnisoSoftLobe", 0f), ("_AnisoSharpness", 220f), ("_AnisoShift", 0.15f), ("_AnisoBlur", 0.15f),
+                    ("_Aniso2Shift", 0.3f), ("_Aniso2Sharpness", 260f), ("_AnisoShadowMask", 0.8f), ("_AnisoJitterStrength", 0.25f), ("_AnisoJitterScale", 70f),
+                    ("_HairShadowCast", 1f), ("_OutlineWidth", 0.03f), ("_OutlineTexBlend", 0.9f) },
+                Colors = new[] { ("_Shade1Tint", new Color(0.78f, 0.7f, 0.68f, 1f)), ("_Shade2Tint", Color.clear),
+                    ("_AnisoColor", new Color(1f, 0.96f, 0.9f, 0.3f)), ("_Aniso2Color", new Color(1f, 0.98f, 0.95f, 0.15f)),
+                    ("_TipColor", new Color(1f, 0.92f, 0.85f, 0.25f)), ("_SpecularColor", Color.clear), ("_RimColor", new Color(1f, 0.97f, 0.92f, 0.12f)) } },
         };
 
         // 背景: シーンのメインライト・環境光・追加ライト・ほかの物の影を受ける。輪郭線なし。

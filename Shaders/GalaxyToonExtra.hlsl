@@ -231,6 +231,14 @@ half3 GalaxyEyeGlow(GalaxyEyeData e)
         }
         glow += _EyeSparkleColor.rgb * _EyeSparkleColor.a * saturate(star);
     }
+    if (_EyeSparkleOrbit > 0.0h)
+    {
+        float oa = t * _EyeSparkleSpeed;
+        float2 od = e.q - 0.62 * float2(cos(oa), sin(oa));
+        float ox = abs(od.x), oy = abs(od.y);
+        half orays = (0.03 / (ox * 30.0 + 0.03)) * saturate(1.0 - oy * 3.0) + (0.03 / (oy * 30.0 + 0.03)) * saturate(1.0 - ox * 3.0);
+        glow += _EyeSparkleColor.rgb * _EyeSparkleOrbit * saturate(orays * 2.5h * saturate(1.0 - length(od) * 1.8));
+    }
     return glow * e.inside;
 }
 

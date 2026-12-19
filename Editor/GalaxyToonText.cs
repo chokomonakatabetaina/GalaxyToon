@@ -129,6 +129,7 @@ namespace GalaxyToon.Editor
                 // ライト
                 { "_LightSource", "Main Light" },
                 { "_LightFloor", "Min Brightness" },
+                { "_LightCeilingOn", "Use Max Brightness" },
                 { "_LightCeiling", "Max Brightness" },
                 { "_LightGray", "Ignore Light Color" },
                 { "_AmbientStrength", "Ambient Strength" },
@@ -206,6 +207,7 @@ namespace GalaxyToon.Editor
                 { "_EyeSparkleColor", "Sparkle Color (A = strength)" },
                 { "_EyeSparkleScale", "Sparkle Count" },
                 { "_EyeSparkleSpeed", "Sparkle Speed" },
+                { "_EyeSparkleOrbit", "Orbiting Sparkle (strength)" },
                 { "_BlushAmount", "Blush (can be driven by blush on GalaxyToonEffects)" },
                 { "_BlushColor", "Blush Color (A = opacity)" },
                 { "_BlushUV", "Cheek Positions (UV: XY = cheek 1, ZW = cheek 2. Auto-set by the Find Cheek Positions menu)" },

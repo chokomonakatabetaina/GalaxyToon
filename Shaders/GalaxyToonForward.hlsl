@@ -94,8 +94,8 @@ half3 GalaxyToonLightColor(half3 lightColor, half3 ambient)
     lightColor += ambient * _AmbientStrength;
     lightColor = lerp(lightColor, Luminance(lightColor).xxx, _LightGray);
     half m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
-    // 光の色の正規化: いちばん明るいチャンネルを 1 にそろえ、色味だけ残す(暗い色のライトでも塗りが暗くならない)
-    lightColor = lerp(lightColor, lightColor / m, _LightNormalize);
+    // 光の色の正規化: いちばん明るいチャンネルを 1(ビューアではライトの明るさ)にそろえ、色味だけ残す(暗い色のライトでも塗りが暗くならない)
+    lightColor = lerp(lightColor, lightColor / m * (_GalaxyLightLevel > 0.0h ? _GalaxyLightLevel : 1.0h), _LightNormalize);
     // 明るさの上限をなめらかに: 1 を超えた分を 1 + x/(1+x) に寄せる(急に頭打ちにしない)
     m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
     if (_LightSoftLimit > 0.001h && m > 1.0h)
@@ -103,7 +103,10 @@ half3 GalaxyToonLightColor(half3 lightColor, half3 ambient)
         half over = m - 1.0h;
         lightColor *= lerp(1.0h, (1.0h + over / (1.0h + over)) / m, _LightSoftLimit);
     }
-    return clamp(lightColor, _LightFloor, _LightCeiling);
+    // 上限は色味を保って下げる(成分ごとに切ると、明るい光は赤・緑・青が同じ上限に張り付いて白になり、光の色が消える)
+    m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
+    lightColor *= min(1.0h, GALAXY_LIGHT_CEILING / m);
+    return max(lightColor, _LightFloor);
 }
 
 /// 主光源: キャラ専用ライト(GalaxyToonLight)が設定されていればそれ、無ければシーンのメインライト。
@@ -247,17 +250,21 @@ half GalaxyFaceSdfLambert(float2 uv, half3 lightDir, float3 faceForward)
     half lightAngle = acos(clamp(dirXZ.y, -1.0, 1.0)) / PI;
     half2 sdf = SAMPLE_TEXTURE2D(_FaceSdfTex, sampler_linear_repeat, uv).rg;
     half threshold = dirXZ.x >= 0 ? sdf.r : sdf.g;
-    // 上下の光(ピッチ角): 下からの光では影が増え、斜め上からは明るく、真上・真下に近いほど正面度合いに応じてなめらかに遷移。
+    // 上下の光(ピッチ角): 下からの光では影が増え、斜め上からは少し明るく、真上・真下に近いほど正面度合いに応じてなめらかに遷移。
     // * 4.0 で急峻に切らずそのまま 0〜1 のソフトな距離値として返すことで、後の GalaxyToonShade の _Shade1Edge / _Shade1Soft がそのまま効くようにする
     half lightY = (half)dot(lightDir, faceUp);
-    half pitchOffset = lightY * _FaceSdfPitch * 0.45h;
+    // 上からの光では上乗せを小さくする(0.12)。下からと同じ 0.45 だと、高い光では顔のどこも影の境界を下回れず、影マップの形が出ない。
+    // 鼻の影を焼く側(GalaxyToonStudio の FaceShadowShaper.ApplyNoseShadow)が同じ 0.12 で打ち消すので、変えるときは両方を変える
+    half pitchOffset = lightY * _FaceSdfPitch * (lightY > 0.0h ? 0.12h : 0.45h);
     // しきい値と光の角度が同じ所を、ちょうど影1の境界(_Shade1Edge)にする。0.5 を足すと、境界が 0.5 でない顔(ほかのシェーダーから移すと 0.86 など)では、
     // 影マップの形と関係なく顔の大半が影になる(境界が低いと逆に影が出ない)
     half raw = saturate(threshold + pitchOffset - lightAngle + _Shade1Edge);
     half verticalFallback = saturate(lightY * 0.5h + 0.5h);
     // 真上・真下に近い光(水平の成分が小さい)は、水平の向き(左右・前後)がほとんど決まらないので、上下の向きだけで決める。
     // _FaceSdfPitch が 0 でも、ほぼ真上・真下の光では前からの光とみなさない(真下からの光で顔が明るくならない)
-    half vertical = max(saturate((1.0h - (half)horizLen) * _FaceSdfPitch), smoothstep(0.35h, 0.05h, (half)horizLen));
+    // 上からの光は、水平の向きが決まらなくなる真上の近く(仰角 約 81° から上)だけ切り替える。もっと手前から切り替えると、
+    // スタジオのふつうの高い光で影マップが使われず、顔じゅうが明るくなる。下からの光は今までどおり _FaceSdfPitch でも切り替える
+    half vertical = max(saturate((1.0h - (half)horizLen) * _FaceSdfPitch) * step(lightY, 0.0h), smoothstep(0.15h, 0.02h, (half)horizLen));
     return lerp(raw, verticalFallback, vertical);
 }
 
@@ -478,18 +485,19 @@ half GalaxyBackLightSilhouette(float3 positionWS, half3 normal)
     return (half)smoothstep(0.02, 0.05, scene + TransformWorldToView(p).z);
 }
 
-half GalaxyContactShadow(float3 positionWS, float4 positionCS, half3 lightDir, half3 normal, float2 meshUV)
-{
-    half shadow = 1.0h - GalaxyScreenShadow(positionWS, positionCS, lightDir, normal, meshUV, _ContactShadowLength * 0.01, 0.03) * _ContactShadowStrength;
-    if (_SelfShadowStrength > 0.001h)
-        shadow = min(shadow, 1.0h - GalaxyScreenShadow(positionWS, positionCS, lightDir, normal, meshUV, _SelfShadowLength * 0.01, _SelfShadowThickness * 0.01) * _SelfShadowStrength);
-    return shadow;
-}
-
 // キャラ専用のシャドウマップ(Galaxy Character Shadow Feature が入れる。params: x=濃さ y=1/大きさ z=ぼかし(画素) w=1 で有効)
 TEXTURE2D_SHADOW(_GalaxyCharShadowMap);
 float4x4 _GalaxyCharShadowMatrix;
 float4 _GalaxyCharShadowParams;
+
+half GalaxyContactShadow(float3 positionWS, float4 positionCS, half3 lightDir, half3 normal, float2 meshUV)
+{
+    half shadow = 1.0h - GalaxyScreenShadow(positionWS, positionCS, lightDir, normal, meshUV, _ContactShadowLength * 0.01, 0.03) * _ContactShadowStrength;
+    // キャラ専用のシャドウマップがあるときは体の自己影をたどらない(同じ影を 16 歩の刻みで落とすので、縁が階段になる)
+    if (_SelfShadowStrength > 0.001h && _GalaxyCharShadowParams.w < 0.5)
+        shadow = min(shadow, 1.0h - GalaxyScreenShadow(positionWS, positionCS, lightDir, normal, meshUV, _SelfShadowLength * 0.01, _SelfShadowThickness * 0.01) * _SelfShadowStrength);
+    return shadow;
+}
 
 /// キャラ専用のシャドウマップの影(1=光 0=影)。3×3 で比べてならす。範囲の外・使わないときは 1
 half GalaxyCharacterShadow(float3 positionWS, half3 normal)
@@ -545,7 +553,7 @@ half3 GalaxyStarry(float4 positionCS, half3 viewDir, float2 uv)
 
 // 奥ほど暗く: 面の外側の半球に置いた 8 つの点が、画面の深度より奥(何かの後ろ)にあれば、くぼみ・重なりの中として暗くする(SSAO)。
 // 1=開けている 0=囲まれている。カメラの深度テクスチャを使うので、ポーズ・カメラ・服の重なりに合わせて毎フレーム変わる。
-// 深度の差が半径より大きい点(はるか手前の別の物)は数えない。点の向きは画素ごとに回して、縞を細かいざらつきにする
+// 深度の差が半径より大きい点(はるか手前の別の物)は数えない。点の向きは画素ごとに回さない(影の境界で 2 値に切られて点々になる)
 half GalaxyCreviceOcclusion(float3 positionWS, float4 positionCS, half3 normal)
 {
     static const float3 kernel[8] =
@@ -557,15 +565,12 @@ half GalaxyCreviceOcclusion(float3 positionWS, float4 positionCS, half3 normal)
     float3 up = abs(normal.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0);
     float3 t = normalize(cross(up, normal));
     float3 b = cross(normal, t);
-    float angle = InterleavedGradientNoise(positionCS.xy, 0) * 6.2831853;
-    float2 cs = float2(cos(angle), sin(angle));
     half hidden = 0.0h;
     [unroll]
     for (int i = 0; i < 8; i++)
     {
         float3 k = kernel[i] * lerp(0.25, 1.0, (i + 1) / 8.0);
-        float2 r = float2(k.x * cs.x - k.y * cs.y, k.x * cs.y + k.y * cs.x);
-        float3 sampleWS = positionWS + (t * r.x + b * r.y + normal * (k.z + 0.05)) * radius;
+        float3 sampleWS = positionWS + (t * k.x + b * k.y + normal * (k.z + 0.05)) * radius;
         float4 sampleCS = TransformWorldToHClip(sampleWS);
         float2 uv = float2(sampleCS.x, sampleCS.y * _ProjectionParams.x) / sampleCS.w * 0.5 + 0.5; // ComputeScreenPos と同じ
         float sampleDepth = -TransformWorldToView(sampleWS).z;
@@ -840,7 +845,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     }
     // 影の出やすさマスク(灰=そのまま 白=影が出にくい 黒=出やすい): 影の境界を手前・奥へずらす。頬の張り・鼻の下などを手で決める
     lambert = saturate(lambert + (SAMPLE_TEXTURE2D(_ShadowBiasMask, sampler_linear_repeat, input.uv).r - 0.5h) * _ShadowBiasStrength);
-    half strength = SAMPLE_TEXTURE2D(_ShadeAmountMap, sampler_linear_repeat, input.uv).r; // 影の濃さマスク
+    half strength = SAMPLE_TEXTURE2D(_ShadeAmountMap, sampler_linear_repeat, input.uv).r * (1.0h - _GalaxyShadeFade); // 影の濃さマスク
     // パック型マスク: G で影の出やすさ(灰=そのまま)。R・B はハイライトで使う
     half4 ilm = _UseIlm > 0.5h ? SAMPLE_TEXTURE2D(_IlmTex, sampler_linear_repeat, input.uv) : half4(1, 0.5h, 1, 0);
     lambert = saturate(lambert + (ilm.g - 0.5h) * _IlmShadowBias * 2.0h);
@@ -957,7 +962,8 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         GalaxyToonAdditionalLights(input.positionWS, normal, viewDir, input.positionCS, addDiffuse, addGloss);
         color += albedo.rgb * addDiffuse;
     }
-    color = min(color, albedo.rgb * _LightCeiling); // 追加ライトを足しても上限を超えない。透過光・光沢・リムはこの後に足す
+    // 追加ライトを足しても上限を超えない(いちばん明るい成分で比べて全体を下げ、光の色味を残す。成分ごとに切ると、補助光があるだけで主光源の色が消える)。透過光・光沢・リムはこの後に足す
+    color *= min(1.0h, max(max(albedo.r, albedo.g), albedo.b) * GALAXY_LIGHT_CEILING / max(max(max(color.r, color.g), color.b), 1e-4h));
     if (_SSS)
     {
         // 透過光は _LightCeiling クランプの後に加算し、明るい肌でも逆光・斜光の赤み透過が消されないようにする

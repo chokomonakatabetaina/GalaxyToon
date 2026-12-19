@@ -93,6 +93,7 @@ CBUFFER_START(UnityPerMaterial)
 
     half _LightSource;
     half _LightFloor;
+    half _LightCeilingOn;
     half _LightCeiling;
     half _LightGray;
     half _AmbientStrength;
@@ -390,6 +391,7 @@ CBUFFER_START(UnityPerMaterial)
     half4 _EyeSparkleColor;
     half _EyeSparkleScale;
     half _EyeSparkleSpeed;
+    half _EyeSparkleOrbit;
     half4 _EyeLidShadowColor;
     half _EyeLidShadowWidth;
     half _EyeIrisRadius;
@@ -486,6 +488,11 @@ float4 _GalaxyLegStart0, _GalaxyLegEnd0, _GalaxyLegStart1, _GalaxyLegEnd1;
 // 後ろからの光(逆光のリム。グローバル。使う側のスクリプトが設定。a=0 なら何もしない)。xyz=光の来る向き(ワールド)
 float4 _GalaxyBackLightDir;
 half4 _GalaxyBackLightColor; // rgb=色 a=強さ
+half _GalaxyLightCeilingOff; // 1 で、どのマテリアルでも明るさの上限を使わない(ビューアのスイッチ)
+half _GalaxyLightLevel; // 光の色をそろえるときに合わせる明るさ(ビューアのライトの明るさ。0=入れていない → 1)
+half _GalaxyShadeFade; // 影をどれだけ薄くするか(ビューアの影の強さ。0=そのまま 1=影なし)
+// 明るさの上限。使わないときも 3 で止める(それより明るい値を画面へ出すと、色が黒・緑に化ける。3 でも画面では白飛びする)
+#define GALAXY_LIGHT_CEILING ((_LightCeilingOn > 0.5h && _GalaxyLightCeilingOff < 0.5h) ? _LightCeiling : 3.0h)
 // キャラ 1 体だけのライト(GalaxyToonLight の「対象」。Renderer ごとの MaterialPropertyBlock で入る。xyz=向き w=夜の量。0 ならグローバルの値)
 float4 _GalaxyLocalLightDir;
 half4 _GalaxyLocalLightColor;

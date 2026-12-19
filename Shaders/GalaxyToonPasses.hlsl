@@ -60,6 +60,8 @@ GalaxyToonSimpleVaryings GalaxyToonOutlineVert(GalaxyToonOutlineAttributes input
     width *= 1.0 + GalaxyAudioLevel() * _AudioOutline; // 音に合わせて太く
     width *= GalaxyVolumeOutline(); // Volume でまとめて太さを変える
     float cameraDistance = distance(GetCameraPositionWS(), positionWS);
+    // 平行投影は距離で大きさが変わらないので、同じ範囲が映る画角 30° のカメラの距離に置き換える
+    if (unity_OrthoParams.w > 0.5) cameraDistance = unity_OrthoParams.y / 0.2679;
     width *= lerp(1.0, saturate(cameraDistance), _OutlineNearClamp);
     width *= lerp(1.0, max(cameraDistance, 1.0), _AnimeOutlinePixel); // 1m より遠いほど太くして、画面上の線の太さを保つ
     // 手描きの線のゆらぎ: 物体の位置(5cm ごと)とコマ番号から決まる乱数で、太さを ±ゆらぎ だけ変える
@@ -90,12 +92,12 @@ GalaxyToonSimpleVaryings GalaxyToonOutlineVert(GalaxyToonOutlineAttributes input
     if (_OutlineVertexDepth > 0.0)
     {
         // 頂点カラー B で輪郭線を奥へ(顔の内側の線を、白い所だけ手前の面の裏へ隠す)
-        positionWS -= SafeNormalize(GetCameraPositionWS() - positionWS) * (_OutlineVertexDepth * 0.01 * input.color.b);
+        positionWS -= GetWorldSpaceNormalizeViewDir(positionWS) * (_OutlineVertexDepth * 0.01 * input.color.b); // 平行投影でもカメラの向き
     }
     if (_OutlineZOffset > 0.0)
     {
         // カメラから離れる方向へわずかに押し下げる: 鼻筋や口元・襟元の内側の線が手前の面に隠れてすっきり消える
-        float3 toCamDir = SafeNormalize(GetCameraPositionWS() - positionWS);
+        float3 toCamDir = GetWorldSpaceNormalizeViewDir(positionWS);
         positionWS -= toCamDir * (_OutlineZOffset * 0.01);
     }
     output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, normalWS, input.uv);
@@ -149,7 +151,7 @@ half4 GalaxyToonOutlineFrag(GalaxyToonSimpleVaryings input) : SV_Target
     // 明るさは主光源の色に合わせる(暗い場面で線だけ浮かないように)
     float3 toonDir = GalaxyToonLightDir();
     half3 lightColor = _LightSource < 0.5h && dot(toonDir, toonDir) > 1e-4 ? GalaxyToonLightColor() : _MainLightColor.rgb;
-    lightColor = clamp(lightColor + SampleSH(half3(0, 0, 0)) * _AmbientStrength, _LightFloor, _LightCeiling);
+    lightColor = clamp(lightColor + SampleSH(half3(0, 0, 0)) * _AmbientStrength, _LightFloor, GALAXY_LIGHT_CEILING);
     color *= lerp(half3(1, 1, 1), lightColor, _OutlineLit);
     if (_OutlineGlowColor.a > 0.001h)
     {
