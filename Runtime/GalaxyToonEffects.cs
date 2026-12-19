@@ -25,6 +25,10 @@ namespace GalaxyToon
         [Range(0f, 1f)] public float scratch;
         [Tooltip("頬染め(照れ)。頬の位置は顔マテリアルの「頬の位置」(メニュー「頬の位置を探す」で自動)。")]
         [Range(0f, 1f)] public float blush;
+        [Tooltip("照れ線。")]
+        [Range(0f, 1f)] public float blushLines;
+        [Tooltip("顔のかげり(青ざめ)。高さと色は顔マテリアルの「顔のかげり」。")]
+        [Range(0f, 1f)] public float gloom;
         [Tooltip("液体の色(A=不透明さ)。")]
         public Color liquidColor = new Color(1f, 1f, 1f, 0.45f);
 
@@ -48,6 +52,8 @@ namespace GalaxyToon
         private static readonly int DirtId = Shader.PropertyToID("_DirtAmount");
         private static readonly int ScratchId = Shader.PropertyToID("_ScratchAmount");
         private static readonly int BlushId = Shader.PropertyToID("_BlushAmount");
+        private static readonly int BlushLinesId = Shader.PropertyToID("_BlushLines");
+        private static readonly int GloomId = Shader.PropertyToID("_FaceGloom");
         private static readonly int LiquidColorId = Shader.PropertyToID("_LiquidColor");
         private const string FxKeyword = "_GALAXY_FX";
 
@@ -56,9 +62,10 @@ namespace GalaxyToon
         private Vector4 applied = new Vector4(-1f, -1f, -1f, -1f);
         private Color appliedColor;
         private Vector4 appliedExtra = new Vector4(-1f, -1f, -1f, -1f); // 雨・汚れ・傷・照れ
+        private Vector2 appliedMore = new Vector2(-1f, -1f); // 照れ線・顔のかげり
         private bool driving; // 今、マテリアルの値を上書き中か
 
-        private bool ShouldDrive => overrideMaterials || wet > 0f || sweat > 0f || liquid > 0f || foam > 0f || rain > 0f || dirt > 0f || scratch > 0f || blush > 0f;
+        private bool ShouldDrive => overrideMaterials || wet > 0f || sweat > 0f || liquid > 0f || foam > 0f || rain > 0f || dirt > 0f || scratch > 0f || blush > 0f || blushLines > 0f || gloom > 0f;
 
         private void OnEnable()
         {
@@ -97,7 +104,7 @@ namespace GalaxyToon
         private void OnValidate() { if (isActiveAndEnabled && block != null) Apply(); } // エディタでスライダーを動かしたとき
 
         private int writtenMask;
-        private static readonly int[] AmountIds = { WetId, SweatId, LiquidId, FoamId, RainId, DirtId, ScratchId, BlushId };
+        private static readonly int[] AmountIds = { WetId, SweatId, LiquidId, FoamId, RainId, DirtId, ScratchId, BlushId, BlushLinesId, GloomId };
 
         // ブロックを作り直すときに残す、ほかの部品の値(GalaxyToonFace・GalaxyToonLight・触れるとへこむ)
         private static readonly int[] KeepVectors =
@@ -158,7 +165,9 @@ namespace GalaxyToon
                 case 4: return rain;
                 case 5: return dirt;
                 case 6: return scratch;
-                default: return blush;
+                case 7: return blush;
+                case 8: return blushLines;
+                default: return gloom;
             }
         }
 
@@ -173,7 +182,9 @@ namespace GalaxyToon
             driving = true;
             var now = new Vector4(wet, sweat, liquid, foam);
             var extra = new Vector4(rain, dirt, scratch, blush);
-            if (now == applied && liquidColor == appliedColor && extra == appliedExtra) return; // 変わったときだけ書く
+            var more = new Vector2(blushLines, gloom);
+            if (now == applied && liquidColor == appliedColor && extra == appliedExtra && more == appliedMore) return; // 変わったときだけ書く
+            appliedMore = more;
             applied = now;
             appliedExtra = extra;
             appliedColor = liquidColor;
@@ -181,7 +192,7 @@ namespace GalaxyToon
             // 前に書いた量が 0 に戻ったときだけ、その値を消すためにブロックを作り直す(ほかの部品がブロックに入れた値は、それぞれ毎フレーム入れ直される)。
             // それ以外はいまのブロックに上書きする(触れるとへこむ・キャラ専用のライトなどの値を消さない)
             int mask = 0;
-            for (int i = 0; i < 8; i++) if (overrideMaterials || Amount(i) > 0f) mask |= 1 << i;
+            for (int i = 0; i < AmountIds.Length; i++) if (overrideMaterials || Amount(i) > 0f) mask |= 1 << i;
             bool rebuild = (writtenMask & ~mask) != 0;
             writtenMask = mask;
             foreach (Renderer r in targets)
@@ -189,7 +200,7 @@ namespace GalaxyToon
                 if (r == null) continue;
                 r.GetPropertyBlock(block);
                 if (rebuild) Rebuild(block);
-                for (int i = 0; i < 8; i++) if ((mask & (1 << i)) != 0) block.SetFloat(AmountIds[i], Amount(i));
+                for (int i = 0; i < AmountIds.Length; i++) if ((mask & (1 << i)) != 0) block.SetFloat(AmountIds[i], Amount(i));
                 if (overrideMaterials || liquid > 0f) block.SetColor(LiquidColorId, liquidColor);
                 r.SetPropertyBlock(block);
             }

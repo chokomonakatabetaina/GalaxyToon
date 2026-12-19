@@ -162,7 +162,7 @@ namespace GalaxyToon
 
         private void LateUpdate()
         {
-            if (block == null) { Setup(); if (!enabled || block == null) return; }
+            if (block == null || head == null) { block = null; Setup(); if (!enabled || block == null) return; }
             UpdateTipHeights();
             Vector3 forward = head.TransformDirection(forwardInHead).normalized;
             Vector3 right = head.TransformDirection(rightInHead).normalized;
