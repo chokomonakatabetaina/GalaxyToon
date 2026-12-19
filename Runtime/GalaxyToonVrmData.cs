@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 using System.Text;
 
 namespace GalaxyToon
@@ -16,6 +17,40 @@ namespace GalaxyToon
         public List<ImageData> images = new List<ImageData>();
         public List<ComponentData> components = new List<ComponentData>();
         public List<MeshData> meshes = new List<MeshData>();
+        public SceneData scene;
+
+        /// <summary>書き出したときの光と画面（Volume）。キャラの Prefab とは別の「名前_Scene」Prefab にする。</summary>
+        [Serializable]
+        public sealed class SceneData
+        {
+            public bool captured;
+            public Vector4 toonLightDir, toonLightColor, backLightDir;
+            public Color backLightColor;
+            public float night;
+            public bool hasSun;
+            public Quaternion sunRotation;
+            public Color sunColor;
+            public float sunIntensity;
+            public int ambientMode;
+            public Color ambientLight;
+            public float ambientIntensity;
+            public float[] ambientProbe;
+            public float shadeFade, lightLevel, lightCeilingOff;
+            public List<ComponentData> volume = new List<ComponentData>();
+            public List<LightData> lights = new List<LightData>();
+            public GalaxyToonAnimeLines.Settings animeLines;
+        }
+
+        [Serializable]
+        public sealed class LightData
+        {
+            public string name;
+            public Quaternion rotation;
+            public Color color;
+            public float intensity;
+            public int shadows;
+            public float shadowStrength = 1f;
+        }
 
         [Serializable]
         public sealed class MaterialData
@@ -59,6 +94,7 @@ namespace GalaxyToon
             public bool linear;
             public int wrap;
             public int filter;
+            public bool noMipmaps;
         }
 
         [Serializable]

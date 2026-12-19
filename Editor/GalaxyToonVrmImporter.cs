@@ -89,15 +89,16 @@ namespace GalaxyToon.Editor
             if (data == null || Build(vrmPath, data) == null) Debug.LogWarning("質感の JSON を当てられませんでした：" + file);
         }
 
-        /// <summary>VRM の質感の設定：横の「名前.galaxytoon.json」、無ければ VRM の extras。無ければ null。</summary>
+        /// <summary>VRM の質感の設定：VRM の extras、無ければ横の「名前.galaxytoon.json」。無ければ null。</summary>
         public static GalaxyToonVrmData ReadData(string vrmPath)
         {
             try
             {
-                var sidecar = SidecarPath(vrmPath);
-                if (File.Exists(sidecar)) return JsonUtility.FromJson<GalaxyToonVrmData>(File.ReadAllText(sidecar));
+                // VRM の中を先に読む（横に古い JSON が残っていても、書き出し直した VRM の設定が勝つ）
                 var json = GalaxyToonVrmData.ReadJsonFromGlb(File.ReadAllBytes(vrmPath));
-                return string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<GalaxyToonVrmData>(json);
+                if (!string.IsNullOrEmpty(json)) return JsonUtility.FromJson<GalaxyToonVrmData>(json);
+                var sidecar = SidecarPath(vrmPath);
+                return File.Exists(sidecar) ? JsonUtility.FromJson<GalaxyToonVrmData>(File.ReadAllText(sidecar)) : null;
             }
             catch (Exception e)
             {
@@ -113,13 +114,26 @@ namespace GalaxyToon.Editor
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(vrmPath);
             if (data == null || source == null) return null;
 
+            // 髪の影・キャラの落ち影は Renderer の機能なので、無いと書き出し元と同じ見た目にならない
+            GalaxyToonTools.AddRendererFeature<GalaxyHairShadowFeature>("髪の影", "");
+            GalaxyToonTools.AddRendererFeature<GalaxyCharacterShadowFeature>("キャラの落ち影", "");
+
             var name = Path.GetFileNameWithoutExtension(vrmPath);
             var folder = $"{Path.GetDirectoryName(vrmPath)?.Replace('\\', '/')}/{name}_GalaxyToon";
             EnsureFolder(folder);
             EnsureFolder(folder + "/Textures");
             EnsureFolder(folder + "/Materials");
 
-            var vrmTextures = AssetDatabase.LoadAllAssetsAtPath(vrmPath).OfType<Texture>().GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+            var vrmTextures = AssetDatabase.LoadAllAssetsAtPath(vrmPath).OfType<Texture>()
+                .Concat(AssetDatabase.GetDependencies(vrmPath, false).Select(AssetDatabase.LoadAssetAtPath<Texture>).Where(t => t != null))
+                .GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+            // VRM から取り出した画像も、書き出し元と同じく圧縮しない(髪の色や細い線が崩れる)
+            foreach (var texture in vrmTextures.Values)
+                if (AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(texture)) is TextureImporter importer && importer.textureCompression != TextureImporterCompression.Uncompressed)
+                {
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.SaveAndReimport();
+                }
             var textures = data.images.Select((image, i) => LoadImage(image, i, folder + "/Textures", vrmTextures)).ToList();
             var materials = data.materials.Select(m => SaveMaterial(m, textures, $"{folder}/Materials/{Safe(m.name)}.mat")).ToList();
 
@@ -149,19 +163,25 @@ namespace GalaxyToon.Editor
                     if (!string.IsNullOrEmpty(c.json)) JsonUtility.FromJsonOverwrite(c.json, component);
                 }
 
-                try
+                // 書き出したときの GalaxyToon の光を、このキャラだけに当てる(シーンの光が違っても同じ質感。ほかのキャラには効かない)
+                var scene = data.scene;
+                var toonDir = scene != null && scene.captured ? new Vector3(scene.toonLightDir.x, scene.toonLightDir.y, scene.toonLightDir.z) : Vector3.zero;
+                if (toonDir.sqrMagnitude > 1e-6f)
                 {
-                    GalaxyToonOutlineNormalBaker.Bake(instance, folder + "/OutlineNormals");
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning("輪郭線の法線を焼けませんでした：" + e.Message);
+                    var toon = new GameObject("GalaxyToon Light").AddComponent<GalaxyToonLight>();
+                    toon.transform.SetParent(instance.transform, false);
+                    toon.transform.localRotation = Quaternion.LookRotation(-toonDir.normalized);
+                    toon.color = new Color(scene.toonLightColor.x, scene.toonLightColor.y, scene.toonLightColor.z, 1f);
+                    toon.intensity = 1f;
+                    toon.night = scene.night;
+                    toon.target = instance;
                 }
 
                 var prefabPath = $"{folder}/{instance.name}.prefab";
                 PrefabUtility.SaveAsPrefabAsset(instance, prefabPath);
                 AssetDatabase.SaveAssets();
                 Debug.Log("GalaxyToon の Prefab を作りました：" + prefabPath);
+                if (data.scene != null && data.scene.captured) BuildScene(data.scene, folder, name);
                 return prefabPath;
             }
             finally
@@ -172,7 +192,7 @@ namespace GalaxyToon.Editor
 
         /// <summary>
         /// GalaxyToon にした Prefab(元は vrmPath の VRM)から設定を作る。VRM の中にある画像は名前で参照し、それ以外は画像ごと入れる。
-        /// メッシュは、VRM に無いレンダラーは丸ごと、VRM のメッシュを置き換えたものは UV3〜UV7 と頂点カラーを入れる。
+        /// メッシュは、VRM に無いレンダラーは丸ごと、VRM のメッシュを置き換えたものは UV3〜UV8 と頂点カラーを入れる。
         /// </summary>
         public static GalaxyToonVrmData Capture(GameObject root, string vrmPath)
         {
@@ -187,7 +207,7 @@ namespace GalaxyToon.Editor
                 if (mesh == null || inVrmAsset(mesh)) continue;
                 var path = GalaxyToonVrmData.PathOf(root.transform, renderer.transform);
                 var captured = vrmRenderers.TryGetValue(path, out var original) && original is SkinnedMeshRenderer vs && vs.sharedMesh != null && vs.sharedMesh.vertexCount == mesh.vertexCount
-                    ? CaptureChannels(mesh, path)
+                    ? CaptureReplaced(mesh, path)
                     : CaptureWholeMesh(renderer, root.transform, path);
                 if (captured != null) data.meshes.Add(captured);
             }
@@ -226,10 +246,171 @@ namespace GalaxyToon.Editor
             return data;
         }
 
+        /// <summary>いま開いているシーンの光（GalaxyToon の光・逆光・太陽・環境光）と、効いている全体の Volume を読む。</summary>
+        public static GalaxyToonVrmData.SceneData CaptureScene()
+        {
+            var scene = new GalaxyToonVrmData.SceneData
+            {
+                captured = true,
+                toonLightDir = Shader.GetGlobalVector("_AdvToonLightDir"),
+                toonLightColor = Shader.GetGlobalVector("_AdvToonLightColor"),
+                backLightDir = Shader.GetGlobalVector("_GalaxyBackLightDir"),
+                backLightColor = Shader.GetGlobalColor("_GalaxyBackLightColor"),
+                night = Shader.GetGlobalFloat("_GalaxyNight"),
+                ambientMode = (int)RenderSettings.ambientMode,
+                ambientLight = RenderSettings.ambientLight,
+                ambientIntensity = RenderSettings.ambientIntensity,
+                ambientProbe = new float[27],
+                shadeFade = Shader.GetGlobalFloat("_GalaxyShadeFade"),
+                lightLevel = Shader.GetGlobalFloat("_GalaxyLightLevel"),
+                lightCeilingOff = Shader.GetGlobalFloat("_GalaxyLightCeilingOff"),
+            };
+            var probe = RenderSettings.ambientProbe;
+            for (var c = 0; c < 3; c++)
+                for (var i = 0; i < 9; i++) scene.ambientProbe[c * 9 + i] = probe[c, i];
+
+            foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.type == LightType.Directional && l.isActiveAndEnabled))
+                scene.lights.Add(new GalaxyToonVrmData.LightData { name = light.name, rotation = light.transform.rotation, color = light.color, intensity = light.intensity, shadows = (int)light.shadows, shadowStrength = light.shadowStrength });
+            var sun = RenderSettings.sun != null ? RenderSettings.sun : Object.FindObjectsByType<Light>(FindObjectsSortMode.None).FirstOrDefault(l => l.type == LightType.Directional && l.isActiveAndEnabled);
+            if (sun != null)
+            {
+                scene.hasSun = true;
+                scene.sunRotation = sun.transform.rotation;
+                scene.sunColor = sun.color;
+                scene.sunIntensity = sun.intensity;
+            }
+
+            // 優先度の低い順に重ね、同じ種類は後(優先度の高い方)が勝つ
+            var components = new Dictionary<Type, UnityEngine.Rendering.VolumeComponent>();
+            // 保存しない(DontSave)Volume も拾う
+            foreach (var volume in Resources.FindObjectsOfTypeAll<UnityEngine.Rendering.Volume>().Where(v => !EditorUtility.IsPersistent(v)).Where(v => v.isActiveAndEnabled && v.isGlobal && v.weight > 0f).OrderBy(v => v.priority))
+            {
+                var profile = volume.HasInstantiatedProfile() ? volume.profile : volume.sharedProfile;
+                if (profile == null) continue;
+                foreach (var c in profile.components)
+                    if (c != null && c.active) components[c.GetType()] = c;
+            }
+
+            foreach (var c in components.Values)
+                scene.volume.Add(new GalaxyToonVrmData.ComponentData { type = c.GetType().AssemblyQualifiedName, json = EditorJsonUtility.ToJson(c) });
+            return scene;
+        }
+
+        /// <summary>「名前_Scene」Prefab：全体の Volume・ディレクショナルライト・環境光と逆光。シーンに 1 つ置く(GalaxyToon の光はキャラの Prefab に入る)。</summary>
+        private static void BuildScene(GalaxyToonVrmData.SceneData scene, string folder, string name)
+        {
+            var profilePath = $"{folder}/{name}_Scene_Volume.asset";
+            // 置いてある「名前_Scene」から外れないよう、前の Profile を使い回す(GUID を変えない)
+            var profile = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>(profilePath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, profilePath);
+            }
+            foreach (var old in profile.components.ToArray())
+            {
+                profile.Remove(old.GetType());
+                Object.DestroyImmediate(old, true);
+            }
+            foreach (var c in scene.volume)
+            {
+                var type = Type.GetType(c.type);
+                if (type == null || !typeof(UnityEngine.Rendering.VolumeComponent).IsAssignableFrom(type)) continue;
+                var component = profile.Add(type);
+                EditorJsonUtility.FromJsonOverwrite(c.json, component);
+                component.name = type.Name;
+                component.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                AssetDatabase.AddObjectToAsset(component, profile);
+            }
+
+            // プロジェクト既定の Volume が足すポスト処理を打ち消す(書き出したときに無かったものは既定値で上書き)
+            var projectProfiles = new List<UnityEngine.Rendering.VolumeProfile>();
+            if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp && urp.volumeProfile != null) projectProfiles.Add(urp.volumeProfile);
+            var defaults = UnityEngine.Rendering.GraphicsSettings.GetRenderPipelineSettings<UnityEngine.Rendering.Universal.URPDefaultVolumeProfileSettings>();
+            if (defaults != null && defaults.volumeProfile != null) projectProfiles.Add(defaults.volumeProfile);
+            foreach (var p in projectProfiles)
+                foreach (var c in p.components)
+                {
+                    if (c == null || profile.Has(c.GetType())) continue;
+                    var component = profile.Add(c.GetType());
+                    component.name = c.GetType().Name;
+                    component.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                    AssetDatabase.AddObjectToAsset(component, profile);
+                }
+            foreach (var c in profile.components)
+            {
+                c.active = true;
+                foreach (var parameter in c.parameters) parameter.overrideState = true;
+            }
+
+            EditorUtility.SetDirty(profile);
+            var root = new GameObject(name + "_Scene");
+            try
+            {
+                var volume = root.AddComponent<UnityEngine.Rendering.Volume>();
+                volume.isGlobal = true;
+                volume.priority = 1000f;
+                volume.sharedProfile = profile;
+                foreach (var data in scene.lights)
+                {
+                    var light = new GameObject(data.name).AddComponent<Light>();
+                    light.transform.SetParent(root.transform, false);
+                    light.type = LightType.Directional;
+                    light.transform.rotation = data.rotation;
+                    light.color = data.color;
+                    light.intensity = data.intensity;
+                    light.shadows = (LightShadows)data.shadows;
+                    light.shadowStrength = data.shadowStrength;
+                }
+
+                if (scene.lights.Count == 0 && scene.hasSun)
+                {
+                    var sun = new GameObject("Sun").AddComponent<Light>();
+                    sun.transform.SetParent(root.transform, false);
+                    sun.type = LightType.Directional;
+                    sun.transform.rotation = scene.sunRotation;
+                    sun.color = scene.sunColor;
+                    sun.intensity = scene.sunIntensity;
+                    sun.shadows = LightShadows.Soft;
+                }
+
+                var look = root.AddComponent<GalaxyToonSceneLook>();
+                look.ambientMode = (UnityEngine.Rendering.AmbientMode)scene.ambientMode;
+                look.ambientLight = scene.ambientLight;
+                look.ambientIntensity = scene.ambientIntensity;
+                look.ambientProbe = scene.ambientProbe;
+                look.backLightDir = scene.backLightDir;
+                look.backLightColor = scene.backLightColor;
+                look.shadeFade = scene.shadeFade;
+                look.lightLevel = scene.lightLevel;
+                look.lightCeilingOff = scene.lightCeilingOff > 0.5f;
+                if (scene.animeLines != null && (scene.animeLines.lines || scene.animeLines.glowStrength > 0.001f))
+                {
+                    var lines = root.AddComponent<GalaxyToonAnimeLines>();
+                    lines.settings = scene.animeLines;
+                    lines.shader = Shader.Find("Hidden/GalaxyToon/AnimeLines");
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, $"{folder}/{name}_Scene.prefab");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        // UV8 の輪郭線の向きは法線・接線を基準にしているので、置き換えたメッシュの法線・接線も入れる
+        private static GalaxyToonVrmData.MeshData CaptureReplaced(Mesh mesh, string path)
+        {
+            var result = CaptureChannels(mesh, path) ?? new GalaxyToonVrmData.MeshData { renderer = path, vertexCount = mesh.vertexCount };
+            result.normals = Flatten(mesh.normals.Select(v => (Vector4)v).ToList(), 3);
+            result.tangents = Flatten(mesh.tangents.ToList(), 4);
+            return result;
+        }
+
         private static GalaxyToonVrmData.MeshData CaptureChannels(Mesh mesh, string path)
         {
             var result = new GalaxyToonVrmData.MeshData { renderer = path, vertexCount = mesh.vertexCount };
-            for (var channel = 2; channel <= 6; channel++)
+            for (var channel = 2; channel <= 7; channel++)
             {
                 var dimension = mesh.GetVertexAttributeDimension((UnityEngine.Rendering.VertexAttribute)((int)UnityEngine.Rendering.VertexAttribute.TexCoord0 + channel));
                 if (dimension <= 0) continue;
@@ -333,6 +514,8 @@ namespace GalaxyToon.Editor
                     renderer = target != null ? target.GetComponent<SkinnedMeshRenderer>() : null;
                     if (renderer == null || renderer.sharedMesh == null || renderer.sharedMesh.vertexCount != m.vertexCount) continue;
                     mesh = Object.Instantiate(renderer.sharedMesh);
+                    if (m.normals != null && m.normals.Length == m.vertexCount * 3) mesh.SetNormals(Unflatten(m.normals, 3).Select(v => (Vector3)v).ToList());
+                    if (m.tangents != null && m.tangents.Length == m.vertexCount * 4) mesh.SetTangents(Unflatten(m.tangents, 4));
                 }
 
                 foreach (var c in m.channels)
@@ -344,16 +527,52 @@ namespace GalaxyToon.Editor
 
                 mesh.name = renderer.name;
                 var path = $"{folder}/{index++:000}_{Safe(renderer.name)}.asset";
+                // 上書き(CopySerialized)では UV が落ちるので作り直す。GUID は残す(置いてある Prefab からメッシュが外れないように)
                 var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
                 if (existing != null)
                 {
-                    EditorUtility.CopySerialized(mesh, existing);
+                    CopyMesh(mesh, existing);
+                    EditorUtility.SetDirty(existing);
                     Object.DestroyImmediate(mesh);
                     mesh = existing;
                 }
                 else AssetDatabase.CreateAsset(mesh, path);
+                var bounds = renderer.localBounds;
                 renderer.sharedMesh = mesh;
+                renderer.localBounds = bounds.size.sqrMagnitude > 0f ? bounds : mesh.bounds;
             }
+        }
+
+        private static void CopyMesh(Mesh from, Mesh to)
+        {
+            to.Clear();
+            to.ClearBlendShapes();
+            to.name = from.name;
+            to.indexFormat = from.indexFormat;
+            to.vertices = from.vertices;
+            to.normals = from.normals;
+            to.tangents = from.tangents;
+            to.colors = from.colors;
+            var uv = new List<Vector4>();
+            for (var i = 0; i < 8; i++)
+            {
+                from.GetUVs(i, uv);
+                if (uv.Count == from.vertexCount) to.SetUVs(i, uv);
+            }
+            to.bindposes = from.bindposes;
+            to.SetBoneWeights(from.GetBonesPerVertex(), from.GetAllBoneWeights());
+            to.subMeshCount = from.subMeshCount;
+            for (var i = 0; i < from.subMeshCount; i++) to.SetIndices(from.GetIndices(i), from.GetTopology(i), i);
+            var dv = new Vector3[from.vertexCount];
+            var dn = new Vector3[from.vertexCount];
+            var dt = new Vector3[from.vertexCount];
+            for (var s = 0; s < from.blendShapeCount; s++)
+                for (var f = 0; f < from.GetBlendShapeFrameCount(s); f++)
+                {
+                    from.GetBlendShapeFrameVertices(s, f, dv, dn, dt);
+                    to.AddBlendShapeFrame(from.GetBlendShapeName(s), from.GetBlendShapeFrameWeight(s, f), dv, dn, dt);
+                }
+            to.bounds = from.bounds;
         }
 
         private static GalaxyToonVrmData.MaterialData CaptureMaterial(Material m, GalaxyToonVrmData data, Dictionary<Texture, int> imageIndex, Func<Texture, bool> inVrm)
@@ -408,7 +627,7 @@ namespace GalaxyToon.Editor
             var image = new GalaxyToonVrmData.ImageData
             {
                 name = texture.name, wrap = (int)texture.wrapMode, filter = (int)texture.filterMode,
-                linear = !GraphicsFormatUtility.IsSRGBFormat(texture.graphicsFormat),
+                linear = !GraphicsFormatUtility.IsSRGBFormat(texture.graphicsFormat), noMipmaps = texture.mipmapCount <= 1,
             };
             if (inVrm)
             {
@@ -462,6 +681,10 @@ namespace GalaxyToon.Editor
                 importer.sRGBTexture = !image.linear;
                 importer.wrapMode = (TextureWrapMode)image.wrap;
                 importer.filterMode = (FilterMode)image.filter;
+                // SDF・マスク・輪郭線の太さは圧縮で崩れるので、書き出し元と同じく圧縮しない
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                // 陰影の帯(ランプ)はミップマップがあると縦に混ざって色が変わる
+                importer.mipmapEnabled = !image.noMipmaps;
                 importer.SaveAndReimport();
             }
 
