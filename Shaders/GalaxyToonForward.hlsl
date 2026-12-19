@@ -254,7 +254,7 @@ half GalaxyFaceSdfLambert(float2 uv, half3 lightDir, float3 faceForward)
     // * 4.0 で急峻に切らずそのまま 0〜1 のソフトな距離値として返すことで、後の GalaxyToonShade の _Shade1Edge / _Shade1Soft がそのまま効くようにする
     half lightY = (half)dot(lightDir, faceUp);
     // 上からの光では上乗せを小さくする(0.12)。下からと同じ 0.45 だと、高い光では顔のどこも影の境界を下回れず、影マップの形が出ない。
-    // 鼻の影を焼く側(GalaxyToonStudio の FaceShadowShaper.ApplyNoseShadow)が同じ 0.12 で打ち消すので、変えるときは両方を変える
+    // 鼻の影を焼く側(GalaxyToonStudio)が同じ 0.12 で打ち消すので、変えるときは両方を変える
     half pitchOffset = lightY * _FaceSdfPitch * (lightY > 0.0h ? 0.12h : 0.45h);
     // しきい値と光の角度が同じ所を、ちょうど影1の境界(_Shade1Edge)にする。0.5 を足すと、境界が 0.5 でない顔(ほかのシェーダーから移すと 0.86 など)では、
     // 影マップの形と関係なく顔の大半が影になる(境界が低いと逆に影が出ない)
