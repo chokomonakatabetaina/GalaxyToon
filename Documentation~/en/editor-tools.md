@@ -22,6 +22,8 @@ The tools in the **Tools > GalaxyToon** menu. The menus and windows run only in 
 | [Fix Materials from Older Versions](#fix-materials-from-older-versions) | 前の版のマテリアルを直す | Moves values saved under old property names to the current names | `GalaxyToonTools.cs` |
 | [Feature Usage Report](#feature-usage-report) | 使っている機能の一覧 | Prints feature combinations to the Console | `GalaxyToonTools.cs` |
 | [Create Sample Scene](#create-sample-scene) | サンプルシーンを作る | Rebuilds the sample scene with one sphere per feature | `GalaxyToonSampleSceneCreator.cs` |
+| [Export and Build Lighting JSON](#export-and-build-lighting-json) | ライトを JSON に書き出す・組み立てる | Saves the lighting setup of a scene as JSON and rebuilds it in another scene | `GalaxyToonLightingMenu.cs` |
+| [Create a GalaxyToon Prefab from a VRM](#create-a-galaxytoon-prefab-from-a-vrm) | VRM から GalaxyToon の Prefab を作る | Creates materials and a prefab from a VRM that carries GalaxyToon settings | `GalaxyToonVrmImporter.cs` |
 | [Shader OFF](#shader-off) | シェーダー OFF | Compares with URP Lit (Ctrl+Shift+T) | `GalaxyToonTools.cs` |
 | [Measure Performance](#measure-performance) | 負荷を測る | Measures frame time per feature | `GalaxyToonPerfSweep.cs` |
 | [Full Parameter and Light Test](#full-parameter-and-light-test) | 全パラメータ・ライト反映フルテスト実行 | Checks that every feature affects the image | `GalaxyToonParameterTest.cs` |
@@ -308,6 +310,33 @@ If there are too many combinations, aligning the settings of similar materials m
 
 - If the open scene has unsaved changes, you are asked whether to save first.
 - One labeled sphere per feature is laid out. Use it as a reference for how each feature looks and how it is set up.
+
+## Export and Build Lighting JSON
+
+Saves the lighting setup of a scene as a JSON file and rebuilds the same lighting in another scene or project.
+
+- **Tools > GalaxyToon > いまのシーンのライトを JSON に書き出す…** (Export Scene Lighting to JSON): saves the enabled directional lights, the GalaxyToon light and backlight, ambient light, shadow fade, and max brightness of the open scene.
+- **Tools > GalaxyToon > ライトの JSON からライトを組み立てる…** (Build Lights from Lighting JSON): pick a JSON to create the lighting setup in the open scene. The first directional light becomes the main light.
+- Selecting a JSON in the Project window and running **Assets > GalaxyToon > 選んだライトの JSON からライトを組み立てる** does the same.
+
+Ambient light and the backlight are applied to the scene by the **Galaxy Toon Scene Look** on the created object → [Screen Effects, Audio, Volume](rendering.md#galaxy-toon-scene-look-applying-exported-lighting)
+
+## Create a GalaxyToon Prefab from a VRM
+
+Creates GalaxyToon materials and a prefab from a VRM that carries GalaxyToon settings. The settings are read from the VRM extras (key `galaxyToon`) or from a `name.galaxytoon.json` next to the VRM.
+
+- **Tools > GalaxyToon > VRM の取り込みで GalaxyToon の Prefab を作る** (Create a GalaxyToon Prefab on VRM Import): while checked (ON by default), importing a VRM that has settings creates them automatically.
+- **Assets > GalaxyToon > 選んだ VRM から GalaxyToon の Prefab を作る**: creates them from the VRM selected in the Project window. A VRM without settings logs a warning and creates nothing.
+- **Assets > GalaxyToon > 選んだ VRM に質感の JSON を当てる…**: applies a different settings JSON to the selected VRM.
+
+What is created:
+
+- Materials, textures, and the prefab go into a `name_GalaxyToon` folder next to the VRM.
+- If the settings include the lighting and screen settings at export time, a `name_Scene` prefab is created too (global Volume, directional lights, ambient light and backlight). Place one in the scene.
+- The hair shadow and character shadow features are added to the active URP Renderer if they are missing.
+
+A package that imports VRM files must be installed separately. GalaxyToon does not include one.
+
 
 ## Shader OFF
 

@@ -171,7 +171,7 @@ TAA・STP・モーションブラー用の MotionVectors パスがあります(�
 |---|---|
 | Galaxy Toon Light | キャラ専用の固定ライト(任意)。キャラ 1 体だけにも当てられる |
 | Galaxy Toon Face | 首の向きに顔の陰影・SDF 影・髪の影を合わせる。高さの毛先・遠近の除去の中心も入れる |
-| Galaxy Toon Effects | 濡れ・汗・液体・泡・雨・汚れ・傷・頬染めの量をゲーム中に動かす |
+| Galaxy Toon Effects | 濡れ・汗・液体・泡・雨・汚れ・傷・頬染め・照れ線・顔のかげりの量をゲーム中に動かす |
 | Galaxy Toon Hair Sway | ボーンの無い髪を揺らす |
 | Galaxy Toon Fur | 毛(シェル法)を生やす。マテリアルは `GalaxyShader/ToonFur` |
 | Galaxy Toon See-Through Bangs | 前髪の毛先を半透明にして、眉・目を前髪越しに見せる(再生中) |
@@ -205,6 +205,8 @@ TAA・STP・モーションブラー用の MotionVectors パスがあります(�
 | 開発用 > 全パラメータ・ライト反映フルテスト / 全項目の総当たりテスト | シェーダーの全機能・全項目が画面に効いているかを自動で確かめる(改造したとき用) |
 | 全マテリアルの機能を整理 | 効いていない機能のキーワードを外す |
 | 前の版のマテリアルを直す | 前の版の項目名で保存された値を、今の項目名へ移す |
+| ライトを JSON に書き出す・組み立てる | シーンのライトの組みを JSON にして、別のシーンで組み立て直す |
+| VRM から GalaxyToon の Prefab を作る | GalaxyToon の設定が入った VRM から、マテリアルと Prefab を作る |
 | 使っている機能の一覧 | 全マテリアルの機能の組み合わせと使用数を Console に出す |
 | 負荷を測る | 再生中のシーンで機能を 1 つずつ切って、GPU / CPU の時間を測る |
 | シェーダー OFF (Lit で見比べ) | `Ctrl+Shift+T` と同じ |
@@ -327,7 +329,7 @@ Inspector の各項目・プリセット・ツールの説明は [日本語ド�
 | [基本・ライト・影](Documentation~/ja/shader-basic.md) | 基本 / 色調補正 / 金属・つや・映り込み / トライプラナー / ライト / 影 / アニメ塗り |
 | [顔・瞳・髪](Documentation~/ja/shader-face-hair.md) | 顔 / 瞳 / 頬染め / 髪の揺れ / 髪の影 / ステンシル |
 | [ハイライト・リム・発光](Documentation~/ja/shader-highlight.md) | ハイライト・マットキャップ / 異方性 / 逆光 / リム / ラメ・屈折 / 発光 / レイヤー |
-| [濡れ・汗・液体・汚れ](Documentation~/ja/shader-surface-fx.md) | 濡れ / 汗 / 液体 / 泡 / 雨 / 汚れ・傷 |
+| [濡れ・汗・液体・汚れ](Documentation~/ja/shader-surface-fx.md) | 濡れ / 汗 / 液体 / 泡 / 雨 / 汚れ・傷・錆び |
 | [輪郭線・ディゾルブ・透け](Documentation~/ja/shader-outline-dissolve.md) | 輪郭線 / ディゾルブ / カメラが近いと透ける |
 | [肌・布の質感](Documentation~/ja/shader-skin-cloth.md) | SSS / ストッキング / 網タイツの食い込み / クリアコート・ベルベット |
 | [トゥーンの強化](Documentation~/ja/shader-toon-plus.md) | 光・影・リム・遠近・頂点カラー・接地影・星空・鼻線・パック型マスク・音 |

@@ -11,6 +11,8 @@ Features that work outside the material (added in 1.0.2). To add a Renderer Feat
 - [Galaxy Toon Volume](#galaxy-toon-volume)
 - [Galaxy Audio React](#galaxy-audio-react)
 - [Galaxy Toon Light (per character)](#galaxy-toon-light-per-character)
+- [Galaxy Toon Anime Lines (Inner Lines and Diffusion)](#galaxy-toon-anime-lines-inner-lines-and-diffusion)
+- [Galaxy Toon Scene Look (Applying Exported Lighting)](#galaxy-toon-scene-look-applying-exported-lighting)
 - [Motion Vectors](#motion-vectors)
 
 ---
@@ -59,9 +61,9 @@ A high-resolution shadow map in a tight area around the characters. Self-shadows
 
 | Property | Description |
 |---|---|
-| Resolution | Shadow map size (pixels) |
+| Resolution | Shadow map size (pixels). Default 4096 (since 1.0.4) |
 | Strength | Shadow darkness |
-| Softness | Shadow edge blur (pixels) |
+| Softness | Shadow edge blur (pixels). Default 4 (since 1.0.4) |
 | Depth Bias / Normal Bias | Offsets that prevent self-shadow artifacts (multiples of the texel size) |
 
 ## Galaxy Toon Volume
@@ -98,6 +100,35 @@ Measures the playing audio in low, mid, and high bands and writes the global `_G
 ## Galaxy Toon Light (per character)
 
 Since 1.0.2, putting a character in **Target** lights only that character (light direction, color, and brightness per character). Empty = all characters, as before. **Night** is the day/night ramp mix amount (Ramp Day / Night in Toon Plus).
+
+## Galaxy Toon Anime Lines (Inner Lines and Diffusion)
+
+Add it to an object in the scene to draw inner lines and diffusion every time a Game camera renders. It does not change the Renderer asset (no Renderer Feature is needed).
+
+| Setting | Description |
+|---|---|
+| Lines | Draws inner lines |
+| Line Width / Line Strength | Width and strength of the lines |
+| Crease Strength | Strength of lines from normal differences (creases) |
+| Depth Threshold / Normal Threshold | Thresholds of depth and normal difference that produce a line |
+| Line Darken / Line Saturate | Line color: how much the front color is darkened and saturated |
+| Glow Strength / Glow Radius / Glow Threshold | Diffusion (bright areas blurred and layered thinly): strength, blur size, and brightness threshold |
+| Max Depth / Distance Falloff | Maximum distance for lines in meters (nothing is drawn beyond it), and how much lines thin out far away |
+| Shadow Thick | How much lines thicken on the shadow side and thin on the lit side |
+
+## Galaxy Toon Scene Look (Applying Exported Lighting)
+
+Applies the ambient light and backlight from export time to the scene. Removing or disabling it restores the previous state. It is added to the objects created by [Lighting JSON](editor-tools.md#export-and-build-lighting-json) and [prefabs from a VRM](editor-tools.md#create-a-galaxytoon-prefab-from-a-vrm).
+
+| Setting | Description |
+|---|---|
+| Ambient Mode / Ambient Light / Ambient Intensity | Kind, color, and strength of ambient light |
+| Ambient Probe | Spherical harmonics of the ambient light (27 values). Empty = keep the scene's |
+| Back Light Dir / Back Light Color | Direction and color of the backlight |
+| Shade Fade | How faint the shadow color is (0 = as the material, 1 = no shadow) |
+| Light Level | Brightness that light colors are normalized to (0 = not normalized) |
+| Light Ceiling Off | Removes the max brightness cap |
+
 
 ## Motion Vectors
 

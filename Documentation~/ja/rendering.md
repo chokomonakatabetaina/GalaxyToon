@@ -11,6 +11,8 @@
 - [Galaxy Toon Volume(場面ごとの調整)](#galaxy-toon-volume場面ごとの調整)
 - [Galaxy Audio React(音に反応する)](#galaxy-audio-react音に反応する)
 - [Galaxy Toon Light(キャラ 1 体だけのライト)](#galaxy-toon-lightキャラ-1-体だけのライト)
+- [Galaxy Toon Anime Lines(内側の線とディフュージョン)](#galaxy-toon-anime-lines内側の線とディフュージョン)
+- [Galaxy Toon Scene Look(書き出した光をシーンに入れる)](#galaxy-toon-scene-look書き出した光をシーンに入れる)
 - [動きのベクトル](#動きのベクトル)
 
 ---
@@ -59,9 +61,9 @@
 
 | 項目 | 説明 |
 |---|---|
-| Resolution | 影の画像の大きさ(画素) |
+| Resolution | 影の画像の大きさ(画素)。初期値は 4096(1.0.4 から) |
 | Strength | 影の濃さ |
-| Softness | 影の縁のぼかし(画素) |
+| Softness | 影の縁のぼかし(画素)。初期値は 4(1.0.4 から) |
 | Depth Bias / Normal Bias | 自分の影の汚れを防ぐずらし(画素の大きさに対する倍率) |
 
 ## Galaxy Toon Volume(場面ごとの調整)
@@ -98,6 +100,35 @@ Inspector の上にある **時間帯のプリセット**(標準・朝・昼・�
 ## Galaxy Toon Light(キャラ 1 体だけのライト)
 
 1.0.2 から、**Target** にキャラを入れると、そのキャラだけを照らせるようになりました(キャラごとに光の向き・色・明るさを変えられます)。空なら、これまでどおり全キャラを照らします。**Night** は、昼／夜のランプを混ぜる量です(「トゥーンの強化」の昼／夜のランプ)。
+
+## Galaxy Toon Anime Lines(内側の線とディフュージョン)
+
+シーンのオブジェクトに付けると、ゲームのカメラが描くたびに、内側の線とディフュージョンを足します。Renderer のアセットは変えません(Renderer Feature を足す必要がありません)。
+
+| 項目 | 説明 |
+|---|---|
+| Lines | 内側の線を描く |
+| Line Width / Line Strength | 線の太さと濃さ |
+| Crease Strength | 法線の差(折れ目)で出る線の濃さ |
+| Depth Threshold / Normal Threshold | 線を出す、深度の差と法線の差のしきい値 |
+| Line Darken / Line Saturate | 線の色。手前の色を、どれだけ暗く・鮮やかにするか |
+| Glow Strength / Glow Radius / Glow Threshold | ディフュージョン(明るい所をぼかして薄く重ねる)の強さ・ぼかしの大きさ・明るさのしきい値 |
+| Max Depth / Distance Falloff | 線を描く距離の上限(m。これより奥には描きません)と、遠くで線を細くする量 |
+| Shadow Thick | 影の側で線を太く、光の当たる側で細くする量 |
+
+## Galaxy Toon Scene Look(書き出した光をシーンに入れる)
+
+書き出したときの環境光と逆光を、シーンに入れます。外すか無効にすると、元に戻ります。[ライトの JSON](editor-tools.md#ライトを-json-に書き出す組み立てる) や [VRM からの Prefab](editor-tools.md#vrm-から-galaxytoon-の-prefab-を作る) が作るオブジェクトに付きます。
+
+| 項目 | 説明 |
+|---|---|
+| Ambient Mode / Ambient Light / Ambient Intensity | 環境光の種類・色・強さ |
+| Ambient Probe | 環境光の球面調和(27 個)。空ならシーンのままです |
+| Back Light Dir / Back Light Color | 逆光の向きと色 |
+| Shade Fade | 影の色の薄さ(0 = マテリアルのまま、1 = 影なし) |
+| Light Level | 光の色をそろえる先の明るさ(0 = そろえない) |
+| Light Ceiling Off | 明るさの上限を外す |
+
 
 ## 動きのベクトル
 

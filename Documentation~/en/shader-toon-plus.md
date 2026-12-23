@@ -35,6 +35,7 @@ The Inspector section **Toon Plus (Light / Shadow / Rim / MatCap / Perspective)*
 | Property | Description |
 |---|---|
 | Shadow Ambient Tint | Applies the ambient (SH) hue only to shadowed areas. Shadows take on the sky color at sunset or under a blue sky |
+| Shadow Ambient Lift | Adds ambient light only to shadowed areas (0–1). Use it when shadows sink too dark |
 | Receive Shadow Offset | Shifts where the cast shadow is read, toward the light (cm). Reduces self-shadow artifacts on the face and body |
 | Ramp Day / Night | Treats the top half of the shadow ramp as day and the bottom half as night, mixed by **Night Ramp Amount**. The global `_GalaxyNight` (**Night** on **Galaxy Toon Light**) is added too |
 

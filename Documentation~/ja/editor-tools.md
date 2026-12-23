@@ -22,6 +22,8 @@
 | [前の版のマテリアルを直す](#前の版のマテリアルを直す) | 前の版の項目名で保存された値を、今の項目名へ移す | `GalaxyToonTools.cs` |
 | [使っている機能の一覧](#使っている機能の一覧) | 機能の組み合わせを Console に出す | `GalaxyToonTools.cs` |
 | [サンプルシーンを作る](#サンプルシーンを作る) | 機能ごとの球を並べたサンプルシーンを作り直す | `GalaxyToonSampleSceneCreator.cs` |
+| [ライトを JSON に書き出す・組み立てる](#ライトを-json-に書き出す組み立てる) | シーンのライトの組みを JSON にして、別のシーンで組み立て直す | `GalaxyToonLightingMenu.cs` |
+| [VRM から GalaxyToon の Prefab を作る](#vrm-から-galaxytoon-の-prefab-を作る) | GalaxyToon の設定が入った VRM から、マテリアルと Prefab を作る | `GalaxyToonVrmImporter.cs` |
 | [シェーダー OFF](#シェーダー-off) | URP Lit で見比べる(Ctrl+Shift+T) | `GalaxyToonTools.cs` |
 | [負荷を測る](#負荷を測る) | 機能ごとのフレーム時間を測る | `GalaxyToonPerfSweep.cs` |
 | [全パラメータ・ライト反映フルテスト](#全パラメータライト反映フルテスト) | 全機能が画面に効くかを自動で確かめる | `GalaxyToonParameterTest.cs` |
@@ -307,6 +309,33 @@ SSS(肌の透け)用の「厚み・SSSマスク」を、メッシュの形から
 
 - 開いているシーンに保存していない変更があると、先に保存するかを聞かれます。
 - 機能ごとに球が 1 つ並び、名前の札が付きます。各機能の見た目と設定値の見本として使えます。
+
+## ライトを JSON に書き出す・組み立てる
+
+シーンのライトの組みを JSON ファイルにして、別のシーンやプロジェクトで同じ光を組み立て直します。
+
+- **Tools > GalaxyToon > いまのシーンのライトを JSON に書き出す…**: 開いているシーンの、有効な平行光源、GalaxyToon の光と逆光、環境光、影の薄さ、明るさの上限を、JSON に保存します。
+- **Tools > GalaxyToon > ライトの JSON からライトを組み立てる…**: JSON を選ぶと、開いているシーンにライトの組みを作ります。最初の平行光源がメインライトになります。
+- Project で JSON を選んで **Assets > GalaxyToon > 選んだライトの JSON からライトを組み立てる** でも同じです。
+
+環境光と逆光は、組みに付く **Galaxy Toon Scene Look** がシーンへ入れます → [画面の効果・音・Volume](rendering.md#galaxy-toon-scene-look書き出した光をシーンに入れる)
+
+## VRM から GalaxyToon の Prefab を作る
+
+GalaxyToon の設定を入れた VRM から、GalaxyToon のマテリアルと Prefab を作ります。設定は、VRM の extras(キー `galaxyToon`)か、VRM の横に置いた `名前.galaxytoon.json` から読みます。
+
+- **Tools > GalaxyToon > VRM の取り込みで GalaxyToon の Prefab を作る**: チェックが入っていると(初期値は ON)、設定の入った VRM を取り込んだときに自動で作ります。
+- **Assets > GalaxyToon > 選んだ VRM から GalaxyToon の Prefab を作る**: Project で選んだ VRM から作ります。設定が入っていない VRM は、Console に警告が出て何も作りません。
+- **Assets > GalaxyToon > 選んだ VRM に質感の JSON を当てる…**: 選んだ VRM に、別の質感の JSON を当てて作ります。
+
+作る物:
+
+- VRM の横の `名前_GalaxyToon` フォルダーに、マテリアル・テクスチャ・Prefab が入ります。
+- 書き出したときの光と画面の設定があれば、`名前_Scene` Prefab も作ります(全体の Volume、平行光源、環境光と逆光)。シーンに 1 つ置いてください。
+- 髪の影とキャラ専用の影の機能が、使っている URP Renderer に無ければ足します。
+
+VRM を読むパッケージ(VRM のインポーター)は、別に入れてください。GalaxyToon には入っていません。
+
 
 ## シェーダー OFF
 

@@ -31,6 +31,8 @@ Basic settings per body part. Start character materials here.
 | Silver Hair Sheen | Broad and narrow highlights on a silver base. Match the anisotropic direction to the hair UVs and adjust Hair Highlight Gradation for a softer band. |
 | Amber Iris | Set the iris UV rectangles for the upper lid shadow and golden reflection. Apply over Soft Face Shadow when the eyes share the face material. |
 | Dark Armor | Start with a charcoal base. Adjust the light-facing edge under Rim Light and the reflected surroundings under Metallic / Smoothness / Reflection. |
+| Realistic Skin | Smooth shadow without steps, red bleed at the shadow border, skin translucency. Thin outline close to the base color |
+| Realistic Hair | Smooth shadow, thin gloss that breaks along the strands, bright tips. Outline close to the base color |
 
 The face receives URP main-light shadows. For independent control over fringe shadow length and softness, enable the hair shadow Renderer Feature described in [Face and hair](shader-face-hair.md).
 
@@ -96,6 +98,7 @@ Adds only the effect and keeps other values. Can be stacked (Sweat + Wet, etc.).
 | Rain Soak | Concrete, stone, and fabric absorb water and darken in patches. Little gloss |
 | Dirt / Soot | Soot stains stick to the body and remove gloss (dirt 0.5) |
 | Mud | Brown mud splashes (dirt 0.45) |
+| Rust | Red rust on iron. It spreads in patches; rusted areas become rough and stop reflecting (rust 0.5) |
 | Scratches | Thin scratches. The lighter base color shows as lines with a slight dent (scratch 0.5) |
 | Teleport (Vanish) | A glowing line rises from the feet and erases what it passes. Animate Dissolve Amount 0 → 1 |
 | Teleport (Appear) | Appears with a glowing line. Animate Dissolve Amount 1 → 0 |
@@ -124,6 +127,12 @@ For buildings and props. Receives the scene's main light, ambient light, additio
 | Light Panel | Lights, monitors, signs. Lighter shadow and an emission color. Lights up the surroundings when lightmaps are baked |
 | Magma | Lava and molten metal. Red-orange emission slowly pulses. The emission shape comes from the bright parts of the texture |
 | Building Wall | Matte paint for exterior and interior walls. Smoothness 0.2, soft shadow |
+| Polished Metal | Polished stainless steel, chrome, plating. Metallic 1, smoothness 0.92, smooth reflection without steps |
+| Car Paint | Car body. A clear varnish layer (clear coat 1) over the color layer; the sky and surroundings reflect smoothly |
+| Ship Hull | Painted steel plates of ships and boats. Low gloss, with rust and grime (rust 0.42, dirt 0.35) |
+| Aircraft Skin | Airplane fuselage. Dull aluminum gloss with light grime and fine scratches (dirt 0.15, scratch 0.15) |
+| Rusted Metal | Abandoned iron. Red rust spreads over bare metal (rust 0.65) |
+| Dirty Metal | Well-used machines and tools. Soot and fine scratches on bare metal (dirt 0.5, scratch 0.3) |
 
 ## Reset
 

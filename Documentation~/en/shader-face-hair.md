@@ -54,6 +54,7 @@ Section **Eyes (Depth / Highlights / Teary / Sparkle)**. Adds depth, highlights,
 | Sparkle Color | Color of the cross-shaped stars. Alpha is strength; 0 = none |
 | Sparkle Count | Number of stars |
 | Sparkle Speed | How fast they twinkle |
+| Orbiting Sparkle | Strength (0–1). One cross-shaped sparkle circles along the edge of the iris. Its speed is Sparkle Speed |
 | Iris Radius | Iris size, where 1 = half the iris UV area. Positions the eyelid shadow and caustic |
 | Eyelid Shadow Color / Width / Softness | A soft dark band along the top of the iris (A is the strength) |
 | Eye Caustic Color / Size | Brightens the bottom of the iris on the side away from the light (A is the strength) |

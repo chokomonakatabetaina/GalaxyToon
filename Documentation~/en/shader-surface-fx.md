@@ -104,13 +104,16 @@ Surfaces hit by rain also get slightly wet overall.
 
 | Setting | Description |
 |---|---|
-| Dirt / Soot | Amount (0–1). Stains stuck to the object; they spread and connect as the amount increases. Gloss disappears too |
+| Dirt / Soot | Amount (0–1). Stains stuck to the object; they spread and connect as the amount increases. Gloss and metallic reflection disappear too |
 | Dirt / Scratch Receive Strength | How much this material receives |
 | Dirt Color | Color. Alpha is opacity |
 | Dirt Density | Fineness per meter |
 | Scratches | Amount (0–1). Thin scratches in random directions and lengths |
 | Scratch Color | Color of the exposed base. Alpha is opacity |
 | Scratch Density | Fineness per UV unit |
+| Rust | Amount (0–1). Rust stuck to the object spreads in patches. Rusted areas become rough and lose metallic reflection and gloss. Scaled by Dirt / Scratch Receive Strength |
+| Rust Color | Color. Alpha is opacity. Fine grains vary the tone |
+| Rust Density | Fineness per meter |
 
 ## Changing Amounts During Gameplay
 
@@ -128,6 +131,8 @@ fx.rain = 1f;     // rain
 fx.dirt = 0.3f;   // dirt
 fx.scratch = 0.2f;// scratches
 fx.blush = 0.8f;  // blush
+fx.blushLines = 0.5f; // blush lines
+fx.gloom = 0.6f;  // face gloom
 ```
 
 - Each material's receive strength and effect mask decide how strongly each body part is affected.

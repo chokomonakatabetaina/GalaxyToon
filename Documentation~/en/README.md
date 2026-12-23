@@ -36,6 +36,22 @@ Setting names are written as they appear when the Inspector language is set to *
 
 - [Editor Tools](editor-tools.md) — every tool in the `Tools > GalaxyToon` menu (migrating from other shaders, finding eyes and cheeks, SDF shadow maps, and more)
 
+## Changes in 1.0.4
+
+- **Rust**: procedural rust that spreads in patches, without textures. Areas covered by rust or dirt lose metallic reflection and gloss → [Wet, Sweat, Liquid, Dirt](shader-surface-fx.md)
+- **Metal and vehicle presets**: Polished Metal, Car Paint, Ship Hull, Aircraft Skin, Rusted Metal, Dirty Metal, Rust → [Presets](presets.md)
+- **Character surface presets**: including Dark Armor, Realistic Skin, and Realistic Hair → [Presets](presets.md)
+- **Illustration Mode** (FullCel, Anime) → [Basic, Lighting, Shadow](shader-basic.md#anime-shading)
+- **Detail Normal Emboss / Use Max Brightness / Lit-Side Form Shading** → [Basic, Lighting, Shadow](shader-basic.md)
+- **Orbiting Sparkle** → [Face, Eyes, Hair](shader-face-hair.md)
+- **Hair Map Strand Color / the Vertex Ring mode of the angel ring / Hair Highlight Gradation** → [Highlight, Rim, Emission](shader-highlight.md)
+- **Shadow Ambient Lift** → [Toon Plus](shader-toon-plus.md)
+- **Galaxy Toon Anime Lines / Galaxy Toon Scene Look** → [Screen Effects, Audio, Volume](rendering.md)
+- **Export and Build Lighting JSON / Create a GalaxyToon Prefab from a VRM** → [Editor Tools](editor-tools.md)
+- **Galaxy Toon Effects**: can drive blush lines and face gloom
+- **Rendering fixes**: light color turning white at the brightness cap, the SDF face shadow vanishing under light from above, jagged character shadows on the cheek, grainy contact shadow borders, outline width with orthographic cameras, a line at the edge of see-through bangs
+- **Character shadow**: defaults changed to resolution 4096 and softness 4
+
 ## Changes in 1.0.3
 
 - **Feature switches are now dynamic branches**: adding features does not add compile waits, and switching features in a built app never makes the material disappear.

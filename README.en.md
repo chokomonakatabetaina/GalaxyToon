@@ -143,7 +143,7 @@ Add them from `Add Component > GalaxyToon`.
 |---|---|
 | Galaxy Toon Light | Fixed light dedicated to characters (optional) |
 | Galaxy Toon Face | Makes face shading, SDF shadows, and hair shadows follow the head direction |
-| Galaxy Toon Effects | Changes the amount of wet / sweat / liquid / foam / rain / dirt / scratches / blush during gameplay |
+| Galaxy Toon Effects | Changes the amount of wet / sweat / liquid / foam / rain / dirt / scratches / blush / blush lines / face gloom during gameplay |
 | Galaxy Toon Hair Sway | Sways hair that has no bones |
 | Galaxy Toon Fur | Grows fur (shell method). Uses the `GalaxyShader/ToonFur` material |
 | Galaxy Toon See-Through Bangs | Makes the tips of the bangs semi-transparent so brows and eyes show through (in Play mode) |
@@ -177,6 +177,8 @@ Found under `Tools > GalaxyToon`.
 | 開発用 > 全パラメータ・ライト反映フルテスト実行 / 全項目の総当たりテスト (Developer > Full Test / Property Sweep) | Checks automatically that every feature and property affects the image (for shader modifications) |
 | 全マテリアルの機能を整理 (Clean Up All Materials) | Removes keywords of features that have no effect |
 | 前の版のマテリアルを直す (Fix Materials from Older Versions) | Moves values saved under old property names to the current names |
+| ライトを JSON に書き出す・組み立てる (Export and Build Lighting JSON) | Saves the lighting setup of a scene as JSON and rebuilds it in another scene |
+| VRM から GalaxyToon の Prefab を作る (Create a GalaxyToon Prefab from a VRM) | Creates materials and a prefab from a VRM that carries GalaxyToon settings |
 | 使っている機能の一覧 (Feature Usage Report) | Prints feature combinations and counts of all materials to the Console |
 | 負荷を測る (Measure Performance) | Turns features off one at a time in the playing scene and measures GPU / CPU time |
 | シェーダー OFF (Shader OFF) | Same as `Ctrl+Shift+T` |
@@ -298,7 +300,7 @@ Explanations of every Inspector setting, preset, and tool are in the [English do
 | [Basic, Lighting, Shadow](Documentation~/en/shader-basic.md) | Basic / Color Adjustment / Metallic, Smoothness, Reflection / Triplanar / Lighting / Shadow / Anime Shading |
 | [Face, Eyes, Hair](Documentation~/en/shader-face-hair.md) | Face / Eyes / Blush / Hair Sway / Hair Shadow / Stencil |
 | [Highlight, Rim, Emission](Documentation~/en/shader-highlight.md) | Highlight, MatCap / Anisotropic / Backlight / Rim / Glitter, Refraction / Emission / Layers |
-| [Wet, Sweat, Liquid, Dirt](Documentation~/en/shader-surface-fx.md) | Wet / Sweat / Liquid / Foam / Rain / Dirt, Scratches |
+| [Wet, Sweat, Liquid, Dirt](Documentation~/en/shader-surface-fx.md) | Wet / Sweat / Liquid / Foam / Rain / Dirt, Scratches, Rust |
 | [Outline, Dissolve, Near Fade](Documentation~/en/shader-outline-dissolve.md) | Outline / Dissolve / Fade When Camera Is Close |
 | [Skin and Cloth](Documentation~/en/shader-skin-cloth.md) | SSS / Stockings / Fishnet Dent / Clear Coat, Velvet |
 | [Toon Plus](Documentation~/en/shader-toon-plus.md) | Light, shadow, rim, perspective, vertex colors, contact shadow, starry sky, nose line, packed mask, audio |

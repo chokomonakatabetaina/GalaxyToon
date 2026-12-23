@@ -26,6 +26,7 @@ Section **Basic (Color / Normal)**: base color and surface bumps.
 | Normal Strength | How strongly the normal map applies (0–2) |
 | Detail Normal Map | A second normal map with fine bumps layered on the first. Can be tiled finely |
 | Detail Normal Strength | How strongly the detail normal map applies (0–2) |
+| Detail Normal Emboss | Brightens and darkens the fine bumps of the detail normal map according to the light direction (0–2). Weave and grain stay visible away from the shadow border |
 | Occlusion (AO Map) | Darkness of crevices and overlaps. Darker areas fall into shadow more easily |
 | Occlusion Strength | How strongly the AO map applies |
 | Crevice AO | Uses the camera depth texture to darken the inside of crevices and overlaps. Follows the pose and camera (needs **Depth Texture** in the URP Asset) |
@@ -76,6 +77,7 @@ Which light illuminates the material and the brightness range.
 | Main Light | **CharacterLight**: the character light from `GalaxyToonLight` (the scene's main light if none is placed)<br>**SceneMainLight**: the scene's main light<br>**BakedLightAndShadowOnly**: only lightmap light and cast shadows (for baked environments) |
 | Min Brightness | Never darker than this. Prevents pitch-black results in dark scenes |
 | Max Brightness | Never brighter than this. Prevents blown-out highlights |
+| Use Max Brightness | When OFF, brightness is not capped (ON by default). The cap lowers the whole color while keeping the hue of the light |
 | Ignore Light Color | At 1, the light color is made grayscale and only its brightness is used |
 | Ambient Strength | How much scene ambient light (Skybox / Ambient) is added |
 | Additional Light Strength | How much point and spot lights are added. At 0, additional lights are not computed |
@@ -96,6 +98,7 @@ Splits lighting into up to three shadow steps.
 | Shadow 1 Color | Color of the first shadow step. Alpha is opacity |
 | Shadow 1 Border | Where the shadow starts. Higher values give a wider shadow |
 | Shadow 1 Blur | Blur of the border. 0 = crisp |
+| Lit-Side Form Shading | Keeps the shadow steps and adds a smooth gradient on the lit side following the surface direction (0–1). Gives volume to cheeks and round surfaces |
 | Shadow 2 Color / Border / Blur | Second shadow step. Turns on when the color alpha is above 0 |
 | Shadow 3 Color / Border / Blur | Third shadow step. Turns on when the color alpha is above 0 |
 | Shadow Strength Mask | Darker R gives weaker shadows. Paint areas that should not get shadows |
@@ -139,6 +142,10 @@ Section **Anime Shading (Japanese Anime Style)**. Turns on with the **Anime Shad
 
 | Setting | Description |
 |---|---|
+| Illustration Mode | **Standard**: as before<br>**FullCel**: shows the painted colors as they are. No lighting, shadows, reflections, or fog (layers and dissolve still apply)<br>**Anime**: adds a single shadow step from the main light to the painted colors. Materials using the SDF face shadow use its border |
+| Anime Shadow Threshold | For the Anime mode. Position of the shadow border (-1 to 1) |
+| Anime Shadow Strength | For the Anime mode. Strength of the shadow. Its color comes from Shadow Hue Shift / Saturation / Brightness below |
+| Anime Key Light Color Influence | For the Anime mode. How much the main light color tints the result (0–1) |
 | Anime Shading | ON / OFF |
 | Crisp Shadow Edges | Makes shadow borders thin like cel shading |
 | Shadow Hue Shift | Rotates the shadow hue. - toward blue-violet, + toward reddish |

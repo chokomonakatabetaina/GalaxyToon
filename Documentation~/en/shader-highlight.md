@@ -60,13 +60,15 @@ Section **Anisotropic Highlight (Hair Angel Ring)**. A long, thin highlight alon
 | Anisotropic Sharpness | Higher values give a thinner, sharper ring |
 | Anisotropic Border | Size of the lit area |
 | Anisotropic Blur | Edge blur |
+| Hair Highlight Gradation | 0 = a band, 1 = a smooth gloss with gradation |
 | Hide Anisotropic Highlight in Shadow | How much it is weakened in shadow |
 | Shape the Angel Ring with the Highlight Ramp | When ON, the ring's shape and color come from the Highlight Ramp |
 | Angel Ring Jitter Strength / Scale | Makes the ring wave up and down along the strands |
 | Second Angel Ring Color / Shift / Sharpness | Adds a thinner secondary ring (A is the strength) |
-| Ring Mode | **Anisotropic**: ring from hair flow and light (as before)<br>**MatCap**: ring from the view direction (a sphere with a ring drawn in "Ring Texture")<br>**UV2 Band**: a band along the second UV (shifts with view height)<br>**Hair Map R**: the hair map R limits the ring area |
+| Ring Mode | **Anisotropic**: ring from hair flow and light (as before)<br>**MatCap**: ring from the view direction (a sphere with a ring drawn in "Ring Texture")<br>**UV2 Band**: a band along the second UV (shifts with view height)<br>**Hair Map R**: the hair map R limits the ring area<br>**Vertex Ring**: only inside the area stored in the x of UV4 of the mesh |
 | Ring Texture / Ring Offset / Ring View Shift | Used by the MatCap and UV2 band modes |
 | Hair Map (HM) | G = strand shading (darker = shadow), R = angel ring area. Neutral point and strength decide how much the painted strands override the light |
+| Hair Map Strand Color | Multiplies the hair color by the B channel of the hair map (darker = stronger strand). 0 = unused |
 
 | <img src="../Images/82_Dual_Angel_Ring.png" width="320" alt="Dual Angel Ring"> | <img src="../Images/83_Angel_Ring_MatCap.png" width="320" alt="Angel Ring (MatCap)"> |
 |---|---|
