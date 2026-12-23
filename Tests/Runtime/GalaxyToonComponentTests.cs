@@ -546,7 +546,7 @@ namespace GalaxyToon.Tests
             var v = new List<Vector3>();
             // 前髪: 目(高さ 0.07・前 0.06)より上、生え際より下、顔の前
             if (withBangs) v.AddRange(new[] { h + new Vector3(-0.05f, 0.18f, 0.09f), h + new Vector3(0.05f, 0.18f, 0.09f), h + new Vector3(-0.05f, 0.1f, 0.09f), h + new Vector3(0.05f, 0.1f, 0.09f) });
-            else v.AddRange(new[] { h + new Vector3(-0.05f, 0.3f, 0.02f), h + new Vector3(0.05f, 0.3f, 0.02f), h + new Vector3(-0.05f, 0.25f, 0.02f), h + new Vector3(0.05f, 0.25f, 0.02f) });
+            else v.AddRange(new[] { h + new Vector3(-0.05f, 0.45f, 0.02f), h + new Vector3(0.05f, 0.45f, 0.02f), h + new Vector3(-0.05f, 0.4f, 0.02f), h + new Vector3(0.05f, 0.4f, 0.02f) });
             v.AddRange(new[] { h + new Vector3(-0.08f, 0.1f, -0.1f), h + new Vector3(0.08f, 0.1f, -0.1f), h + new Vector3(-0.08f, -0.1f, -0.1f), h + new Vector3(0.08f, -0.1f, -0.1f) });
             var mesh = Keep(new Mesh { name = "HairMesh" });
             mesh.SetVertices(v);
