@@ -138,6 +138,55 @@ namespace GalaxyToon.Tests
 
         // ---- 描けるか
 
+        [TestCase(0, false, false)]
+        [TestCase(0, true, true)]
+        [TestCase(1, false, true)]
+        [TestCase(2, false, true)]
+        public void AnimeSection_TracksBothModeSettings(int mode, bool anime, bool expected)
+        {
+            var material = new Material(Shader.Find(ToonShaderName));
+            try
+            {
+                material.SetFloat("_IllustrationMode", mode);
+                material.SetFloat("_AnimeMode", anime ? 1f : 0f);
+                GalaxyToonGUI.Apply(material);
+                Assert.AreEqual(expected, GalaxyToonMaterial.SectionInUse(material, "アニメ塗り"));
+            }
+            finally { Object.DestroyImmediate(material); }
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        public void Illustration_PreservesDissolveEdgeColor(int mode)
+        {
+            var pixel = RenderSphere(0, "_DISSOLVE", m =>
+            {
+                m.SetFloat("_IllustrationMode", mode);
+                // 白いノイズの値 1 に消失境界を合わせる。
+                m.SetTexture("_DissolveNoise", Texture2D.whiteTexture);
+                m.SetFloat("_DissolveNoiseTexOn", 1f);
+                m.SetFloat("_DissolveEdgeWidth", 0.25f);
+                m.SetFloat("_DissolveAmount", 0.8f);
+                m.SetColor("_DissolveEdgeColor", Color.green);
+            });
+            Assert.Greater(pixel.g, 0.9f);
+            Assert.Less(pixel.r + pixel.b, 0.1f);
+        }
+
+        [Test]
+        public void Illustration_BlackMaskSuppressesAnimeShadow()
+        {
+            Color Sample(Texture mask) => RenderSphere(0, "", m =>
+            {
+                m.SetFloat("_IllustrationMode", 2f);
+                m.SetFloat("_IllustrationCut", 1f);
+                m.SetFloat("_IllustrationDepth", 1f);
+                m.SetFloat("_AnimeShadowValue", 0.3f);
+                m.SetTexture("_ShadeAmountMap", mask);
+            });
+            Assert.Greater(Sample(Texture2D.blackTexture).r, Sample(Texture2D.whiteTexture).r + 0.15f);
+        }
+
         /// <summary>いくつかのキーワードの組み合わせで球を描き、エラーが出ず、エラーのシェーダー（マゼンタ）にならず、色が NaN にならない。</summary>
         [TestCase(0, "")]
         [TestCase(1, "")]
@@ -148,6 +197,9 @@ namespace GalaxyToon.Tests
         [TestCase(0, "_FACE _HAIR_SHADOW _NORMALMAP")]
         [TestCase(0, "_CONTACT_SHADOW _CREVICE_AO _DEPTH_RIM")]
         public void Render_SphereProducesValidPixels(int renderMode, string keywords)
+            => RenderSphere(renderMode, keywords);
+
+        private static Color RenderSphere(int renderMode, string keywords, System.Action<Material> configure = null)
         {
             var material = new Material(Shader.Find(ToonShaderName));
             var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -162,6 +214,7 @@ namespace GalaxyToon.Tests
                 material.SetFloat("_RenderMode", renderMode);
                 GalaxyToonGUI.Apply(material);
                 foreach (var keyword in keywords.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries)) material.EnableKeyword(keyword);
+                configure?.Invoke(material);
                 sphere.GetComponent<Renderer>().sharedMaterial = material;
                 sphere.transform.position = new Vector3(0f, -1000f, 0f);
                 light.type = LightType.Directional;
@@ -182,6 +235,7 @@ namespace GalaxyToon.Tests
                 Assert.IsFalse(float.IsNaN(center.r) || float.IsNaN(center.g) || float.IsNaN(center.b), "NaN");
                 Assert.IsFalse(center.r > 0.9f && center.g < 0.1f && center.b > 0.9f, "エラーのシェーダー（マゼンタ）: " + center);
                 Assert.Greater(center.r + center.g + center.b, 0.02f, "何も描かれていない: " + center);
+                return center;
             }
             finally
             {

@@ -15,6 +15,8 @@ struct GalaxyToonFxResult
     half soak;        // 染み込み(多孔質の面が水を吸ってまだらに濃くなる 0〜1)
     half dirt;        // 汚れ・すす(0〜1)
     half scratch;     // 傷(0〜1)
+    half rust;        // 錆び(0〜1)
+    half rustTone;    // 錆びの細かい粒(0〜1。色の濃淡と高さに使う)
     half foamEdge;    // 泡の膜(縁・泡どうしの境目, 0〜1)
     half dropHighlight; // 汗・雨のしずくの白い光の点(0〜1)
     half dropRim;       // しずくの下の縁の暗い線(水が光を曲げて縁が暗く見える, 0〜1)
@@ -343,21 +345,32 @@ GalaxyToonFxResult GalaxyToonFx(float2 uv, float3 positionWS, float3 positionOS,
     half scratchAmount = _ScratchAmount * _DirtReceive;
     UNITY_BRANCH if (scratchAmount > 0.001h) r.scratch = GalaxyScratches(uv * _ScratchScale, scratchAmount);
 
+    // 錆び: 物体空間のノイズ(汚れとは別の模様)。まだらに広がり、細かい粒で色の濃淡とざらつきが付く
+    r.rust = 0; r.rustTone = 0.5h;
+    half rustAmount = _RustAmount * _DirtReceive;
+    UNITY_BRANCH if (rustAmount > 0.001h)
+    {
+        float3 rq = positionOS * _RustScale + 11.3;
+        float rn = GalaxyValueNoise3(rq) * 0.5 + GalaxyValueNoise3(rq * 2.3 + 5.7) * 0.3 + GalaxyValueNoise3(rq * 6.1 + 2.9) * 0.2;
+        r.rust = saturate((rn - (1.0 - rustAmount * 1.05)) / 0.2);
+        r.rustTone = (half)GalaxyValueNoise3(rq * 14.0 + 8.1);
+    }
+
     // 粒・筋・泡・波紋の高さから法線をずらす(粘る液・泡は盛り上がる、傷はへこむ)
-    float height = r.sweat * 1.0 + liquid * (0.4 + 0.8 * _LiquidViscosity) + foamDome * 0.8 + rainHeight * 1.0 - r.scratch * 0.4; // しずくは高めに(立体に見えるように)
+    float height = r.sweat * 1.0 + liquid * (0.4 + 0.8 * _LiquidViscosity) + foamDome * 0.8 + rainHeight * 1.0 - r.scratch * 0.4 + r.rust * (0.2 + 0.6 * r.rustTone); // しずくは高めに(立体に見えるように)
     r.dropHighlight = (half)drops.y;
     r.dropRim = (half)drops.z;
     r.dropCaustic = (half)drops.w;
     r.normal = normal;
-    UNITY_BRANCH if (_SweatAmount * _SweatReceive + _LiquidAmount * _LiquidReceive + _FoamAmount * _FoamReceive + rainAmount + scratchAmount > 0.001h)
+    UNITY_BRANCH if (_SweatAmount * _SweatReceive + _LiquidAmount * _LiquidReceive + _FoamAmount * _FoamReceive + rainAmount + scratchAmount + rustAmount > 0.001h)
     {
         // 画面微分(ddx/ddy)は全ピクセル共通の分岐の中なので安全
-        bool hasBump = (r.sweat + liquid + r.foam + r.rain + r.scratch) > 0.001h;
+        bool hasBump = (r.sweat + liquid + r.foam + r.rain + r.scratch + r.rust) > 0.001h;
         r.normal = hasBump ? GalaxyBumpFromHeight(normal, positionWS, height, _FxBump * 0.02) : normal;
     }
     // 多孔質は水を吸っている間つやが出ず、吸いきれなくなった終盤(濡れ 0.65〜1)で表面に水の膜ができて少しテカる
     half wetGloss = r.wet * _WetGloss * lerp(1.0h, smoothstep(0.65h, 1.0h, r.wet), _WetSoak);
-    r.gloss = saturate(wetGloss + r.sweat + liquid * _LiquidGloss * (1.0 + _LiquidViscosity) + r.foam * 0.8 + r.rain) * (1.0h - r.dirt * 0.8h); // すすはつやを消す
+    r.gloss = saturate(wetGloss + r.sweat + liquid * _LiquidGloss * (1.0 + _LiquidViscosity) + r.foam * 0.8 + r.rain) * (1.0h - r.dirt * 0.8h) * (1.0h - r.rust); // すすはつやを消す
     return r;
 }
 

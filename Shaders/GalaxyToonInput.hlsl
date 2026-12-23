@@ -355,6 +355,9 @@ CBUFFER_START(UnityPerMaterial)
     half _ScratchAmount;
     half4 _ScratchColor;
     half _ScratchScale;
+    half _RustAmount;
+    half4 _RustColor;
+    half _RustScale;
     half _HairShadowCast;
     half _HairShadowReceive;
     half _HairShadowDistance;
@@ -471,6 +474,10 @@ CBUFFER_START(UnityPerMaterial)
     half _AnimeShadowValue;
     half4 _AnimeEdgeColor;
     half _AnimeEdgeWidth;
+    half _IllustrationMode;
+    half _IllustrationCut;
+    half _IllustrationDepth;
+    half _IllustrationLight;
     half _AnimeFlatLight;
     half _AnimeFlatNormal;
     half _AnimeFlatTexture;
@@ -645,10 +652,13 @@ half GalaxyBangFade(float3 positionWS, out half region)
     float h = dot(d, upVec);
     float f = dot(d, fwdVec);
     float side = length(d - upVec * h - fwdVec * f);
-    region = (f > range.w && side < range.z && h < reg.x) ? 1.0h : 0.0h;
+    // 前髪の毛先基準から下へ 4～8 cm で透過を弱め、胸元の長い毛束は不透明側だけで描く。
+    float bottom = range.y - 0.08;
+    half lowerFade = smoothstep(bottom, bottom + 0.04, h);
+    region = (f > range.w && side < range.z && h < reg.x && h > bottom) ? 1.0h : 0.0h;
     half t = smoothstep(0.0, 1.0, saturate((range.x - h) / max(range.x - range.y, 1e-4)));
     half sideFade = saturate((range.z - side) / 0.03); // 横へいくほど透けない(横髪との境目もなめらかに)
-    return t * sideFade * region;
+    return t * sideFade * lowerFade * region;
 }
 
 /// 不透明側: 前髪の範囲は描かない(前髪側が描く)。全パス共通

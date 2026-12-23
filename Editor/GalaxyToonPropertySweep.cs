@@ -202,6 +202,8 @@ namespace GalaxyToon.Editor
 
                         if (Skip.Contains(p)) continue;
                         Context(props);
+                        // 深度だけを動かす項目は球の途中でクリップし、境界の移動を画素で比較する。
+                        cam.farClipPlane = p == "_OutlineVertexDepth" ? 2.5f : p == "_ZOffsetCm" ? 2.2f : 20f;
                         Setup(title, p, mat, checker, bump, ramp, origin, ref lightDir, ref lightColor, point);
                         if (p == "_AmbientHeadSplit")
                         {
@@ -273,6 +275,12 @@ namespace GalaxyToon.Editor
             }
             else if (title.StartsWith("ラメ"))
             {
+                if (p == "_GlitterMask" || p == "_GlitterSharpness")
+                {
+                    m.SetFloat("_GlitterSize", 0.5f);
+                    m.SetFloat("_GlitterDensity", 1f);
+                    m.SetFloat("_GlitterSharpness", 2f);
+                }
                 m.SetFloat("_RenderMode", 2f);
                 m.SetColor("_BaseColor", new Color(0.95f, 0.82f, 0.78f, 0.6f));
             }
@@ -280,6 +288,8 @@ namespace GalaxyToon.Editor
             else if (title.StartsWith("ライト"))
             {
                 lightColor = new Vector4(0.5f, 0.12f, 0.12f, 1f);
+                if (p == "_LightCeiling" || p == "_LightCeilingOn")
+                    lightColor = new Vector4(2.5f, 1.5f, 1f, 1f);
                 var sh = new SphericalHarmonicsL2();
                 sh.AddAmbientLight(new Color(0.2f, 0.5f, 0.3f));
                 RenderSettings.ambientProbe = sh;
@@ -300,6 +310,9 @@ namespace GalaxyToon.Editor
             }
             else if (title.StartsWith("アニメ"))
             {
+                // 影の境界・濃さ・照明色は描画モード「アニメ」でのみ使う。
+                if (p == "_IllustrationCut" || p == "_IllustrationDepth" || p == "_IllustrationLight")
+                    m.SetFloat("_IllustrationMode", 2f);
                 m.SetTexture("_BaseMap", checker);
                 m.SetTexture("_BumpMap", bump);
                 m.SetFloat("_Metallic", 0.6f);
@@ -315,6 +328,7 @@ namespace GalaxyToon.Editor
             else if (title.StartsWith("顔"))
             {
                 if (p == "_FaceShading" || p == "_FaceSphere" || p == "_FaceCylinder") m.SetFloat("_UseFaceSdf", 0f);
+                if (p == "_FaceSphere") m.SetFloat("_FaceShading", 0f);
                 if (p == "_FaceCylinder") { m.SetFloat("_FaceSphere", 1f); m.SetFloat("_FaceShading", 0f); } // 円柱は球の法線だけを変える。平らにすると全面が光の側で見えない
                 m.SetVector("_FaceCenter", new Vector4(origin.x, origin.y + 0.3f, origin.z, 1f));
                 m.SetVector("_FaceForward", new Vector4(0f, 0f, -1f, 0f)); // 顔をカメラ(と光)の側へ向ける
@@ -353,6 +367,8 @@ namespace GalaxyToon.Editor
             else if (title.StartsWith("逆光")) lightDir = back;
             else if (title.StartsWith("発光") || title.StartsWith("レイヤー"))
             {
+                // 位相 0 と 1 は同じなので半周期ずらして比べる。
+                if (p.EndsWith("BlinkPhase")) m.SetFloat(p, 0.5f);
                 foreach (string n in new[] { "_EmissionScroll", "_Emission2Scroll", "_Layer1Scroll", "_Layer2Scroll", "_Layer3Scroll" })
                     m.SetVector(n, new Vector4(0.37f, 0.21f, 0f, 13f));
                 // 明滅は、明滅の項目を確かめるときだけ入れる(ほかの項目で明滅の消えている時刻に当たると、何を変えても見た目が変わらない)
@@ -366,6 +382,14 @@ namespace GalaxyToon.Editor
             else if (title.StartsWith("輪郭線"))
             {
                 lightColor = new Vector4(0.4f, 0.2f, 0.9f, 1f);
+                if (p == "_OutlineLit" || p == "_OutlineTexBlend" || p == "_OutlineCenterBoost" || p == "_OutlineCenterRadius")
+                {
+                    m.SetFloat("_OutlineWidth", 1f);
+                    m.SetFloat("_OutlineCenterRadius", 1.5f);
+                    m.SetColor("_OutlineGlowColor", Color.clear);
+                    m.SetColor("_OutlineColor", Color.white);
+                    m.SetColor("_BaseColor", new Color(0.8f, 0.25f, 0.2f));
+                }
                 if (p == "_OutlineCenterRadius") m.SetFloat("_OutlineCenterBoost", 2f);
             }
             else if (title.StartsWith("トゥーンの強化")) SetupToonPlus(p, m, checker, ramp, origin, ref lightColor, point);
@@ -414,6 +438,8 @@ namespace GalaxyToon.Editor
             {
                 case "_LightNormalize":
                 case "_LightSoftLimit":
+                    m.SetFloat("_LightCeilingOn", 0f); // 上限 1 で切ると正規化前後の光が同じになる
+                    m.SetColor("_BaseColor", new Color(0.45f, 0.4f, 0.35f));
                     lightColor = new Vector4(2.5f, 1.5f, 1f, 1f); // 1 を超える色の光
                     break;
                 case "_AmbientHeadSplit":
@@ -468,8 +494,13 @@ namespace GalaxyToon.Editor
                 case "_EmissionViewColor":
                     m.SetColor("_EmissionColor", new Color(1f, 0.5f, 0.2f));
                     break;
+                case "_OutlineVertexDepth":
+                    m.SetFloat("_OutlineWidth", 1f);
+                    m.SetColor("_OutlineColor", Color.white);
+                    break;
                 case "_OutlineFadeStart":
                 case "_OutlineFadeEnd":
+                    m.SetFloat("_OutlineWidth", 1f); // 縮小した球でも輪郭が画素を覆う太さで測る
                     m.SetFloat("_OutlineFadeStart", 1f); // カメラ(2.5m)が、薄くなり始めと消える所の間に来るように
                     m.SetFloat("_OutlineFadeEnd", 4f);
                     break;

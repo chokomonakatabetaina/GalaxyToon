@@ -137,6 +137,7 @@ half4 GalaxyToonOutlineFrag(GalaxyToonSimpleVaryings input) : SV_Target
     half outlineAlpha = 1;
     GalaxyBangFadeAlpha(TransformObjectToWorld(input.positionOS), outlineAlpha); // 毛先側は透け具合に合わせて薄く
     GalaxyDissolve(input.uv, input.positionOS);
+    if (_IllustrationMode > 0.5h) return half4(_OutlineColor.rgb, outlineAlpha);
     half3 baseTint = lerp(half3(1, 1, 1), albedo.rgb, _OutlineTexBlend);
     half3 color = _OutlineColor.rgb * baseTint * GalaxyIlmLut(input.uv, 2).rgb; // 素材 ID ごとの輪郭線の色
     if (_OutlineColorTrace > 0.001h)

@@ -445,6 +445,9 @@ Shader "GalaxyShader/Toon"
         _ScratchAmount("傷", Range(0, 1)) = 0
         _ScratchColor("傷の色 (A=濃さ)", Color) = (0.85, 0.82, 0.78, 0.8)
         _ScratchScale("傷の細かさ (UV 1 あたり)", Range(1, 100)) = 12
+        _RustAmount("錆び", Range(0, 1)) = 0
+        _RustColor("錆びの色 (A=濃さ)", Color) = (0.45, 0.2, 0.08, 1)
+        _RustScale("錆びの細かさ (1m あたり)", Range(1, 100)) = 8
         _FxBump("粒・筋の盛り上がり", Range(0, 1)) = 0.3
 
         // ---- ディゾルブ(消える・現れる演出)
@@ -498,6 +501,10 @@ Shader "GalaxyShader/Toon"
         _OutlineCenterRadius("画面の中心ほど太くの範囲 (画面の半分の長さに対する割合)", Range(0.1, 1.5)) = 0.8
 
         // アニメ塗り (日本のアニメ調。OFF のときは今までと同じ)
+        [Enum(Standard,0,FullCel,1,Anime,2)] _IllustrationMode("描画モード (標準・完全セル・アニメ)", Float) = 0
+        _IllustrationCut("アニメの影の境界", Range(-1, 1)) = 0
+        _IllustrationDepth("アニメの影の濃さ", Range(0, 2)) = 0.6
+        _IllustrationLight("アニメに照明色を反映", Range(0, 1)) = 0
         [Toggle(_ANIME)] _AnimeMode("アニメ塗り", Float) = 0
         _AnimeHardness("影の境界をくっきり (セル塗り)", Range(0, 1)) = 0.85
         _AnimeShadowHue("影色の色相ずらし (- 青紫へ / + 赤みへ)", Range(-0.2, 0.2)) = -0.03

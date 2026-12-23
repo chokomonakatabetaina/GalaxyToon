@@ -437,7 +437,8 @@ namespace GalaxyToon.Editor
 
         private static Texture2D CreateSdfMockTexture()
         {
-            var tex = new Texture2D(32, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            // 距離データは色空間による変換をかけずに読む。
+            var tex = new Texture2D(32, 32, TextureFormat.RGBA32, false, true) { wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < 32; y++)
                 for (int x = 0; x < 32; x++)
                 {

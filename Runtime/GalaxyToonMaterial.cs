@@ -17,7 +17,7 @@ namespace GalaxyToon
             ("トライプラナー (UV なしで貼る)", new[] { "_UseTriplanar", "_TriplanarScale", "_TriplanarBlend" }),
             ("ライト", new[] { "_LightSource", "_LightFloor", "_LightCeilingOn", "_LightCeiling", "_LightGray", "_AmbientStrength", "_AdditionalLightStrength", "_FillLightColor", "_BakedSteps" }),
             ("影", new[] { "_Shade1Tint", "_Shade1Edge", "_Shade1Soft", "_DiffuseRoundness", "_Shade2Tint", "_Shade2Edge", "_Shade2Soft", "_Shade3Tint", "_Shade3Edge", "_Shade3Soft", "_ShadeAmountMap", "_ShadeMap", "_ShadowBiasMask", "_ShadowBiasStrength", "_ShadowRampTex", "_ShadowRampRows", "_ShadowRampRow", "_RampIdMap", "_CastShadowAmount", "_SkirtShadowReceive", "_ShadowTerminatorFade", "_EdgeSmooth", "_ShadowPattern", "_ShadowPatternColor", "_ShadowPatternDensity", "_ShadowPatternWidth", "_MangaStyle", "_MangaSpacing", "_MangaAngle", "_MangaWidth" }),
-            ("アニメ塗り (日本のアニメ調)", new[] { "_AnimeMode", "_AnimeHardness", "_AnimeShadowHue", "_AnimeShadowSat", "_AnimeShadowValue", "_AnimeEdgeColor", "_AnimeEdgeWidth", "_AnimeFlatLight", "_AnimeFlatNormal", "_AnimeFlatTexture", "_AnimeFlatMip", "_AnimeNoGloss" }),
+            ("アニメ塗り (日本のアニメ調)", new[] { "_IllustrationMode", "_IllustrationCut", "_IllustrationDepth", "_IllustrationLight", "_AnimeMode", "_AnimeHardness", "_AnimeShadowHue", "_AnimeShadowSat", "_AnimeShadowValue", "_AnimeEdgeColor", "_AnimeEdgeWidth", "_AnimeFlatLight", "_AnimeFlatNormal", "_AnimeFlatTexture", "_AnimeFlatMip", "_AnimeNoGloss" }),
             ("SSS (肌・薄肉の血色と透け)", new[] { "_UseSss", "_SssColor", "_SssEdgeWidth", "_SssShadowBleed", "_SssTranslucency", "_SssDistortion", "_SssPower", "_SssFrontScatter", "_ThicknessMap" }),
             ("顔", new[] { "_FaceShading", "_FaceSphere", "_FaceCylinder", "_UseFaceSdf", "_FaceSdfTex", "_FaceSdfPitch", "_FaceSdfIgnoreShadow" }),
             ("瞳 (奥行き・ハイライト・うるうる・きらめき)", new[] { "_UseEye", "_EyeRect1", "_EyeRect2", "_EyeParallax", "_EyeOffset", "_EyeLimit", "_EyeHighlightColor", "_EyeHighlightPos", "_EyeHighlightSize", "_EyeWet", "_EyeSparkleColor", "_EyeSparkleScale", "_EyeSparkleSpeed", "_EyeSparkleOrbit", "_EyeIrisRadius", "_EyeLidShadowColor", "_EyeLidShadowWidth", "_EyeLidShadowSoft", "_EyeCausticColor", "_EyeCausticSize" }),
@@ -35,7 +35,7 @@ namespace GalaxyToon
             ("レイヤー1", LayerProps(1)),
             ("レイヤー2", LayerProps(2)),
             ("レイヤー3", LayerProps(3)),
-            ("濡れ・汗・液体・汚れ", new[] { "_UseFx", "_FxMask", "_WetAmount", "_WetReceive", "_WetDarken", "_WetGloss", "_WetSoak", "_WetShrink", "_HairWet", "_HairWetClumps", "_SweatAmount", "_SweatReceive", "_SweatScale", "_SweatSize", "_SweatFlow", "_LiquidAmount", "_LiquidReceive", "_LiquidColor", "_LiquidScale", "_LiquidFlow", "_LiquidGloss", "_LiquidViscosity", "_LiquidFlowDir", "_FoamAmount", "_FoamReceive", "_FoamColor", "_FoamScale", "_FoamSize", "_FoamFlow", "_FoamPop", "_FoamMerge", "_RainAmount", "_RainReceive", "_RainRipples", "_RainFlowAmount", "_RainSplash", "_RainScale", "_RainSpeed", "_DirtAmount", "_DirtReceive", "_DirtColor", "_DirtScale", "_ScratchAmount", "_ScratchColor", "_ScratchScale", "_FxBump" }),
+            ("濡れ・汗・液体・汚れ", new[] { "_UseFx", "_FxMask", "_WetAmount", "_WetReceive", "_WetDarken", "_WetGloss", "_WetSoak", "_WetShrink", "_HairWet", "_HairWetClumps", "_SweatAmount", "_SweatReceive", "_SweatScale", "_SweatSize", "_SweatFlow", "_LiquidAmount", "_LiquidReceive", "_LiquidColor", "_LiquidScale", "_LiquidFlow", "_LiquidGloss", "_LiquidViscosity", "_LiquidFlowDir", "_FoamAmount", "_FoamReceive", "_FoamColor", "_FoamScale", "_FoamSize", "_FoamFlow", "_FoamPop", "_FoamMerge", "_RainAmount", "_RainReceive", "_RainRipples", "_RainFlowAmount", "_RainSplash", "_RainScale", "_RainSpeed", "_DirtAmount", "_DirtReceive", "_DirtColor", "_DirtScale", "_ScratchAmount", "_ScratchColor", "_ScratchScale", "_RustAmount", "_RustColor", "_RustScale", "_FxBump" }),
             ("輪郭線", new[] { "_OutlineWidth", "_OutlineColor", "_OutlineTexBlend", "_OutlineColorTrace", "_OutlineZOffset", "_OutlineLit", "_OutlineGlowColor", "_OutlineGlowFlow", "_OutlineGlowScale", "_OutlineGlowSpeed", "_OutlineNearClamp", "_AnimeOutlinePixel", "_OutlineCenterBoost", "_OutlineCenterRadius", "_OutlineFovKeep", "_OutlineBoil", "_OutlineBoilFps", "_OutlineThicknessMap", "_OutlineVertexColor", "_OutlineSmoothNormal" }),
             ("トゥーンの強化 (光・影・リム・マットキャップ・遠近)", new[] { "_LightNormalize", "_LightSoftLimit", "_AmbientHeadSplit", "_ShadowAmbientTint", "_ShadowAmbientLift", "_ReceiveShadowOffset", "_AddLightIgnoreNormal", "_AddLightBorder", "_AddLightMax", "_AddLightMono", "_RimDarkTint", "_RimShadePower", "_RimDarkEdge", "_RimDarkSoft", "_RimDepthSoft", "_MatCapViewFix", "_MatCapNoRoll", "_MatCapMask", "_IridescenceStrength", "_IridescenceScale", "_IridescenceShift", "_ZOffsetCm", "_ZOffsetMask", "_PerspectiveRemoval", "_DitherAlpha", "_RampDayNight", "_RampNightAmount", "_AnisoCenterShape", "_SpecularAA", "_TexLineKeep", "_EmissionHueSpeed", "_EmissionViewColor", "_VertexColorShadow", "_VertexColorBias", "_ShadowNormalOn", "_OutlineVertexDepth", "_OutlineVertexAlpha", "_OutlineLightWidth", "_OutlineFadeStart", "_OutlineFadeEnd", "_ContactShadow", "_ContactShadowStrength", "_ContactShadowLength", "_SelfShadowStrength", "_SelfShadowLength", "_SelfShadowThickness", "_StarryStrength", "_StarryMask", "_StarryColor", "_StarryNebula", "_StarryScale", "_StarryParallax", "_NoseLineMask", "_NoseLineColor", "_NoseLineSide", "_UseIlm", "_IlmTex", "_IlmShadowBias", "_IlmLut", "_AudioBand", "_AudioEmission", "_AudioRim", "_AudioOutline", "_VolumeReceive" }),
             ("ふくらむ・脚に押される布", new[] { "_Inflate", "_InflateAmount", "_InflateMask", "_InflateCenter", "_InflateRound", "_LegPush" }),
@@ -61,7 +61,7 @@ namespace GalaxyToon
             if (title.StartsWith("髪の影")) return Kw("_HAIR_SHADOW") || m.GetFloat("_HairShadowCast") > 0.5f;
             if (title.StartsWith("網タイツ")) return Kw("_NET_DENT");
             if (title.StartsWith("カメラが近い")) return Kw("_NEAR_FADE");
-            if (title.StartsWith("アニメ塗り")) return Kw("_ANIME");
+            if (title.StartsWith("アニメ塗り")) return Kw("_ANIME") || (m.HasProperty("_IllustrationMode") && m.GetFloat("_IllustrationMode") > 0.5f);
             if (title.StartsWith("顔")) return Kw("_FACE", "_FACE_SDF");
             if (title.StartsWith("ふくらむ")) return m.GetFloat("_Inflate") > 0.5f || m.GetFloat("_LegPush") > 0.5f;
             if (title.StartsWith("触れる")) return m.GetFloat("_SoftTouch") > 0.5f;
@@ -221,6 +221,9 @@ namespace GalaxyToon
             new Preset { Environment = true, Name = "泥汚れ", Tooltip = "茶色い泥はね(汚れ 0.45、色は泥)。",
                 Floats = new[] { ("_UseFx", 1f), ("_DirtAmount", 0.45f), ("_DirtReceive", 1f), ("_DirtScale", 18f) },
                 Colors = new[] { ("_DirtColor", new Color(0.35f, 0.25f, 0.15f, 0.8f)) } },
+            new Preset { Environment = true, Name = "錆び", Tooltip = "鉄の赤錆。まだらに広がり、錆びた所はざらついて映り込まなくなる(錆び 0.5)。",
+                Floats = new[] { ("_UseFx", 1f), ("_RustAmount", 0.5f), ("_DirtReceive", 1f), ("_RustScale", 8f), ("_FxBump", 0.6f) },
+                Colors = new[] { ("_RustColor", new Color(0.45f, 0.2f, 0.08f, 1f)) } },
             new Preset { Environment = true, Name = "傷", Tooltip = "細いひっかき傷。下地の明るい色が線になって見え、少しへこむ(傷 0.5)。",
                 Floats = new[] { ("_UseFx", 1f), ("_ScratchAmount", 0.5f), ("_DirtReceive", 1f), ("_ScratchScale", 12f) },
                 Colors = new[] { ("_ScratchColor", new Color(0.85f, 0.82f, 0.78f, 0.8f)) } },
@@ -362,6 +365,33 @@ namespace GalaxyToon
             new Preset { Environment = true, Name = "建物の壁", Tooltip = "外壁・内装のつや消し塗装。つや 0.2、やわらかい影。",
                 Floats = Env(("_Metallic", 0f), ("_Smoothness", 0.2f), ("_ReflectionStrength", 0.3f), ("_Shade1Soft", 0.18f)),
                 Colors = new[] { ("_Shade1Tint", NeutralShadow), ("_Shade2Tint", new Color(1f, 1f, 1f, 0f)), ("_SpecularColor", NoSpec), ("_RimColor", new Color(1f, 1f, 1f, 0f)) } },
+            // リアル寄りの金属・乗り物: 映り込みを段にせず(段数 0)、影をなだらかにする。錆び・汚れ・傷は「濡れ・汗・液体・汚れ」の量
+            new Preset { Environment = true, Name = "磨いた金属", Tooltip = "磨いたステンレス・クロム・メッキ。金属 1・つや 0.92、段の無いなめらかな映り込み。",
+                Floats = Env(("_Metallic", 1f), ("_Smoothness", 0.92f), ("_ReflectionStrength", 1.3f), ("_ReflectionSteps", 0f), ("_Shade1Soft", 0.3f)),
+                Colors = new[] { ("_Shade1Tint", new Color(0.6f, 0.62f, 0.68f, 1f)), ("_Shade2Tint", new Color(1f, 1f, 1f, 0f)), ("_SpecularColor", NoSpec), ("_RimColor", new Color(1f, 1f, 1f, 0.1f)) } },
+            new Preset { Environment = true, Name = "車の塗装", Tooltip = "車のボディ。色の層の上に透明なニス層(クリアコート 1)が乗り、空と周りがなめらかに映り込む。",
+                Floats = Env(("_Metallic", 0.3f), ("_Smoothness", 0.6f), ("_ReflectionStrength", 1.1f), ("_ReflectionSteps", 0f), ("_ClearCoat", 1f), ("_ClearCoatSmoothness", 0.95f), ("_Shade1Soft", 0.25f)),
+                Colors = new[] { ("_Shade1Tint", new Color(0.55f, 0.56f, 0.66f, 1f)), ("_Shade2Tint", new Color(1f, 1f, 1f, 0f)), ("_SpecularColor", NoSpec), ("_RimColor", new Color(1f, 1f, 1f, 0.08f)) } },
+            new Preset { Environment = true, Name = "船体", Tooltip = "船・艇の塗装した鋼板。つやは控えめで、継ぎ目や水ぎわに錆びと汚れが出る(錆び 0.42・汚れ 0.35)。",
+                Floats = Env(("_Metallic", 0f), ("_Smoothness", 0.4f), ("_ReflectionStrength", 0.5f), ("_ReflectionSteps", 0f), ("_Shade1Soft", 0.25f),
+                    ("_UseFx", 1f), ("_DirtReceive", 1f), ("_RustAmount", 0.42f), ("_RustScale", 6f), ("_DirtAmount", 0.35f), ("_DirtScale", 5f), ("_FxBump", 0.6f)),
+                Colors = new[] { ("_Shade1Tint", NeutralShadow), ("_Shade2Tint", new Color(1f, 1f, 1f, 0f)), ("_SpecularColor", NoSpec), ("_RimColor", new Color(1f, 1f, 1f, 0f)),
+                    ("_RustColor", new Color(0.45f, 0.2f, 0.08f, 1f)), ("_DirtColor", new Color(0.2f, 0.19f, 0.17f, 0.6f)) } },
+            new Preset { Environment = true, Name = "航空機の外板", Tooltip = "飛行機の機体。アルミの鈍いつや(金属 0.9・つや 0.6)に、薄い汚れと細い傷(汚れ 0.15・傷 0.15)。",
+                Floats = Env(("_Metallic", 0.9f), ("_Smoothness", 0.6f), ("_ReflectionStrength", 1f), ("_ReflectionSteps", 0f), ("_Shade1Soft", 0.3f),
+                    ("_UseFx", 1f), ("_DirtReceive", 1f), ("_DirtAmount", 0.15f), ("_DirtScale", 4f), ("_ScratchAmount", 0.15f), ("_ScratchScale", 20f)),
+                Colors = new[] { ("_Shade1Tint", new Color(0.6f, 0.62f, 0.68f, 1f)), ("_Shade2Tint", new Color(1f, 1f, 1f, 0f)), ("_SpecularColor", NoSpec), ("_RimColor", new Color(1f, 1f, 1f, 0.08f)),
+                    ("_DirtColor", new Color(0.15f, 0.14f, 0.13f, 0.5f)), ("_ScratchColor", new Color(0.85f, 0.85f, 0.88f, 0.5f)) } },
+            new Preset { Environment = true, Name = "錆びた金属", Tooltip = "放置された鉄。むき出しの金属に赤錆が広がり、錆びた所はざらついて映り込まない(錆び 0.65)。",
+                Floats = Env(("_Metallic", 1f), ("_Smoothness", 0.5f), ("_ReflectionStrength", 0.8f), ("_ReflectionSteps", 0f), ("_Shade1Soft", 0.25f),
+                    ("_UseFx", 1f), ("_DirtReceive", 1f), ("_RustAmount", 0.65f), ("_RustScale", 8f), ("_FxBump", 0.8f)),
+                Colors = new[] { ("_Shade1Tint", new Color(0.5f, 0.5f, 0.56f, 1f)), ("_Shade2Tint", new Color(1f, 1f, 1f, 0f)), ("_SpecularColor", NoSpec), ("_RimColor", new Color(1f, 1f, 1f, 0f)),
+                    ("_RustColor", new Color(0.45f, 0.2f, 0.08f, 1f)) } },
+            new Preset { Environment = true, Name = "汚れた金属", Tooltip = "使い込んだ機械・工具。金属の地に、すす汚れと細い傷。汚れた所は映り込まない(汚れ 0.5・傷 0.3)。",
+                Floats = Env(("_Metallic", 1f), ("_Smoothness", 0.6f), ("_ReflectionStrength", 0.9f), ("_ReflectionSteps", 0f), ("_Shade1Soft", 0.25f),
+                    ("_UseFx", 1f), ("_DirtReceive", 1f), ("_DirtAmount", 0.5f), ("_DirtScale", 10f), ("_ScratchAmount", 0.3f), ("_ScratchScale", 14f)),
+                Colors = new[] { ("_Shade1Tint", new Color(0.5f, 0.5f, 0.56f, 1f)), ("_Shade2Tint", new Color(1f, 1f, 1f, 0f)), ("_SpecularColor", NoSpec), ("_RimColor", new Color(1f, 1f, 1f, 0f)),
+                    ("_DirtColor", new Color(0.12f, 0.1f, 0.09f, 0.85f)), ("_ScratchColor", new Color(0.85f, 0.82f, 0.78f, 0.8f)) } },
         };
 
         /// <summary>名前でプリセットを当てる(ツール用)。見つかれば true。</summary>

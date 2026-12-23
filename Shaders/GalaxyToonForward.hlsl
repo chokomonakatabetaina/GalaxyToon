@@ -626,7 +626,8 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     // アルファ・トゥ・カバレッジ: しきい値の所で切らず、縁の 1 ピクセルを MSAA のサンプルの割合で覆う(ずっと薄い所だけ切る)
     if (_AlphaToMask > 0.5h) clip(albedo.a - _Cutoff * 0.5h); else GalaxyToonClip(albedo.a);
     // 触れるとへこむの見た目: 押した所は血色を帯び、近づくものの下はやわらかく暗くなる
-    if (_SoftTouch > 0.5h)
+    bool illustration = _IllustrationMode > 0.5h && _GalaxyToonOff <= 0.5h;
+    if (_SoftTouch > 0.5h && !illustration)
     {
         albedo.rgb = lerp(albedo.rgb, albedo.rgb * _SoftBlush.rgb, input.softFxColor.y * _SoftBlush.a);
         // 近づくものの影は、この面の影の色(影の色の掛け算・アニメ塗りの影の色)へ寄せる(ただ暗くすると灰色に濁る)
@@ -670,6 +671,52 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         albedo.rgb = lerp(albedo.rgb, albedo.rgb * _FaceGloomColor.rgb, gloom);
     }
 
+    // 顔の正面: GalaxyToonFace が入れた頭の向き。無ければモデルの +Z(SDF 顔影でも使う)
+    float3 faceForward = dot(_FaceForward.xyz, _FaceForward.xyz) > 1e-4 ? _FaceForward.xyz : mul((float3x3)UNITY_MATRIX_M, float3(0, 0, 1));
+    faceForward = normalize(faceForward);
+
+    // 描いた色と表情を保持。照明・霧・反射を加える前に仕上げる。
+    if (illustration)
+    {
+        half3 inkGlow;
+        GalaxyApplyLayers(albedo.rgb, inkGlow, input.uv);
+        if (_IllustrationMode > 1.5h)
+        {
+            half3 keyDir, keyColor;
+            half unusedShadow;
+            GalaxyToonMainLight(input.positionWS, keyDir, keyColor, unusedShadow);
+            half edge = dot(normal, keyDir) - _IllustrationCut;
+            if (_FACE_SDF)
+            {
+                // SDF の境界は _Shade1Edge。範囲 0 で描いた影の境界をそのまま使う。
+                half faceLight = GalaxyFaceSdfLambert(input.uv, keyDir, faceForward);
+                half bias = SAMPLE_TEXTURE2D(_ShadowBiasMask, sampler_linear_repeat, input.uv).r - 0.5h;
+                faceLight = saturate(faceLight + bias * _ShadowBiasStrength);
+                edge = (faceLight - _Shade1Edge) * 2.0h - _IllustrationCut;
+            }
+            half band = saturate(0.5h - edge / max(fwidth(edge), 0.0001h));
+            // 影の濃さが 1 を超えても、境界の被覆率やマスク、フェードを増幅しない。
+            half mask = SAMPLE_TEXTURE2D(_ShadeAmountMap, sampler_linear_repeat, input.uv).r;
+            half amount = band * saturate(_IllustrationDepth) * mask * saturate(1.0h - _GalaxyShadeFade);
+            albedo.rgb = lerp(albedo.rgb, GalaxyAnimeShadowColor(albedo.rgb), amount);
+            if (_FACE_SDF && _NoseLineColor.a > 0.001h)
+            {
+                half side = 1.0h - abs(dot(faceForward, viewDir));
+                half noseMask = SAMPLE_TEXTURE2D(_NoseLineMask, sampler_linear_repeat, input.uv).r;
+                albedo.rgb = lerp(albedo.rgb, _NoseLineColor.rgb, noseMask * smoothstep(_NoseLineSide, _NoseLineSide + 0.15h, side) * _NoseLineColor.a);
+            }
+            albedo.rgb *= lerp(half3(1, 1, 1), keyColor, _IllustrationLight);
+        }
+        albedo.rgb += inkGlow;
+        #if defined(_DISSOLVE)
+            albedo.rgb = lerp(albedo.rgb, _DissolveEdgeColor.rgb, dissolveEdge * _DissolveEdgeColor.a);
+        #endif
+        #if defined(_ALPHATEST_ON)
+            if (_AlphaToMask > 0.5h) albedo.a = saturate((albedo.a - _Cutoff) / max(fwidth(albedo.a), 1e-4h) + 0.5h);
+        #endif
+        return albedo;
+    }
+
     // ==== 2. 法線 ====
     half2 detailTS = half2(0, 0);
     if (_NORMALMAP || _NORMALMAP2)
@@ -693,9 +740,6 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         }
     }
     }
-    // 顔の正面: GalaxyToonFace が入れた頭の向き。無ければモデルの +Z(SDF 顔影でも使う)
-    float3 faceForward = dot(_FaceForward.xyz, _FaceForward.xyz) > 1e-4 ? _FaceForward.xyz : mul((float3x3)UNITY_MATRIX_M, float3(0, 0, 1));
-    faceForward = normalize(faceForward);
     if (_FACE)
     {
         // 顔: 頭を球とみなした法線へ寄せ(なめらかな丸い陰影)、さらに顔の正面へ寄せる(鼻・頬の細かい影を消す)
@@ -736,6 +780,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         albedo.rgb *= 1.0h - 0.12h * fx.sweat; // 汗の粒は少し濃く(水の厚みで色が沈む)
         // 泡: 中はうっすら白く透け、膜(縁・泡どうしの境目)ははっきり白い
         albedo.rgb = lerp(albedo.rgb, _FoamColor.rgb, saturate(fx.foam * _FoamColor.a * 0.25h + fx.foamEdge * _FoamColor.a));
+        albedo.rgb = lerp(albedo.rgb, _RustColor.rgb * lerp(0.55h, 1.3h, fx.rustTone), fx.rust * _RustColor.a); // 錆び(粒で濃淡)
         albedo.rgb = lerp(albedo.rgb, _DirtColor.rgb, fx.dirt * _DirtColor.a);         // 汚れ・すす
         albedo.rgb = lerp(albedo.rgb, _ScratchColor.rgb, fx.scratch * _ScratchColor.a); // 傷(下地が見える)
     }
@@ -947,6 +992,9 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
             half4 mg = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_linear_repeat, input.uv);
             metallic *= mg.r; smoothness *= mg.a;
         }
+        // 錆び・汚れが覆った所は金属の地が隠れる(映り込まず、つやも無い)
+        half cover = 1.0h - saturate(fx.rust * _RustColor.a + fx.dirt * _DirtColor.a * 0.8h);
+        metallic *= cover; smoothness *= cover;
         if (_ANIME)
         {
             metallic *= 1.0h - _AnimeNoGloss; // アニメ塗り: 金属で地の色を暗く沈めない(塗った色のまま)
