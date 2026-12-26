@@ -582,6 +582,82 @@ half GalaxyCreviceOcclusion(float3 positionWS, float4 positionCS, half3 normal)
     return 1.0h - hidden / 8.0h;
 }
 
+// 通常とアニメで同じ輪の形、色、範囲を使う。照明色はアニメでは影とまとめて反映する。
+void GalaxyApplyHairRing(inout half3 color, Varyings input, half3 normal, float3 tangent, float3 bitangent,
+    half3 viewDir, half3 halfDir, half3 lightColor, half lit1, half hairMapR, float rampRowV, half hairWet, half hairClump)
+{
+    // 異方性ハイライト(髪の天使の輪): 髪の流れ(接線か従法線)に沿った細長い光。向きを法線側へずらして位置を動かす。
+    // _AnisoJitterStrength > 0 のときは毛束(流れと直交する UV 方向)に沿って位置を上下に波打たせ、板ポリ感のない繊細な毛束ツヤにする
+    float3 strand = _AnisoDirection < 0.5h ? tangent : bitangent;
+    float jitter = 0.0;
+    if (_AnisoJitterStrength > 0.001h)
+    {
+        float2 juv = _AnisoDirection < 0.5h ? input.uv.yx : input.uv.xy;
+        float jn = GalaxyValueNoise2(float2(juv.x * _AnisoJitterScale, juv.y * _AnisoJitterScale * 0.15)) * 0.65
+                 + GalaxyValueNoise2(float2(juv.x * _AnisoJitterScale * 2.4 + 3.7, juv.y * _AnisoJitterScale * 0.3)) * 0.35;
+        jitter = (jn * 2.0 - 1.0) * _AnisoJitterStrength;
+    }
+    float3 shifted = normalize(strand + normal * (_AnisoShift + jitter));
+    half th = dot(shifted, halfDir);
+    float3 shifted2 = normalize(strand + normal * (_Aniso2Shift + jitter * 0.8));
+    half th2 = dot(shifted2, halfDir);
+    // ピクセルあたりの変化(分岐の外で取る)。細い輪がピクセルより細くなってちらつかないように、その分だけ太らせる
+    half thWidth = fwidth(th), th2Width = fwidth(th2);
+    // 濡れ髪: 輪は細く鋭く・強く、束の山にだけ乗る(溝では消える)
+    // 形を正面ほど丸く・縁ほど細長く: 見る向きに近い所は鋭さを上げて短く、縁は下げて流れに沿って伸ばす
+    half centerShape = lerp(1.0h, lerp(0.6h, 1.6h, saturate(dot(normal, viewDir))), _AnisoCenterShape);
+    half aniso = GalaxyStrandLobe(th, _AnisoSharpness * lerp(1.0h, 2.5h, hairWet) * centerShape, thWidth);
+    if (_RingMode > 3.5h)
+    {
+        // 頂点の輪の範囲: 毛束どうしが UV を共有していても、頂点ごとに帯を持てる
+        aniso *= saturate(input.uv2.z);
+    }
+    else if (_RingMode > 2.5h)
+    {
+        // 髪の陰影マップの R: 異方性の輪を、描いた範囲(頭の上の帯)だけに出す。影の中では下の _AnisoShadowMask で消える
+        aniso *= hairMapR;
+    }
+    else if (_RingMode > 0.5h)
+    {
+        // マットキャップ: 見る向きの空間の法線で、輪を描いた球の画像を引く(光の向きに左右されない。頭の上の決まった高さに輪)
+        // UV2 の帯: 2 番目の UV の v(髪の上から毛先へ)に、見る高さでずらした位置の帯の濃さ(横は u)
+        half3 ringTex;
+        if (_RingMode < 1.5h)
+        {
+            float3 normalVS = mul((float3x3)UNITY_MATRIX_V, normal);
+            float2 muv = normalVS.xy * 0.5 + 0.5 + float2(0, _RingOffset * 0.5 + jitter * 0.2);
+            ringTex = SAMPLE_TEXTURE2D(_RingTex, sampler_linear_clamp, muv).rgb;
+        }
+        else
+        {
+            float v = input.uv2.y + _RingOffset + viewDir.y * _RingViewShift + jitter * 0.2;
+            ringTex = SAMPLE_TEXTURE2D(_RingTex, sampler_linear_clamp, float2(input.uv2.x, v)).rgb;
+        }
+        aniso = max(ringTex.r, max(ringTex.g, ringTex.b));
+    }
+    half anisoStrength = lerp(_AnisoColor.a, max(_AnisoColor.a, 0.7h) * hairClump, hairWet);
+    half anisoMask = anisoStrength * lerp(1.0h, lit1, _AnisoShadowMask);
+    if (_AnisoUseRamp > 0.5h && _SpecularRampOn > 0.5h)
+    {
+        // 天使の輪の形をランプで: 輪の外側(0)→中心(1)
+        half3 ringRamp = SAMPLE_TEXTURE2D(_SpecularRampTex, sampler_linear_clamp, float2(saturate(aniso), rampRowV)).rgb;
+        color += ringRamp * _AnisoColor.rgb * lightColor * anisoMask;
+    }
+    else
+    {
+        half ring = lerp(GalaxyTooning(aniso, _AnisoBorder, _AnisoBlur), aniso, _AnisoSoftLobe);
+        color += _AnisoColor.rgb * lightColor * ring * anisoMask;
+    }
+    // 2本目のサブ天使の輪(2段のハイライト帯)
+    if (_Aniso2Color.a > 0.001h)
+    {
+        half aniso2 = GalaxyStrandLobe(th2, _Aniso2Sharpness * lerp(1.0h, 2.0h, hairWet), th2Width);
+        half aniso2Mask = _Aniso2Color.a * hairClump * lerp(1.0h, lit1, _AnisoShadowMask);
+        half ring2 = lerp(GalaxyTooning(aniso2, _AnisoBorder, _AnisoBlur * 0.7h), aniso2, _AnisoSoftLobe);
+        color += _Aniso2Color.rgb * lightColor * ring2 * aniso2Mask;
+    }
+}
+
 half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANTIC) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input); // フラグメントでも物体の行列(TransformObjectToWorld)を使うので
@@ -704,6 +780,14 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
                 half side = 1.0h - abs(dot(faceForward, viewDir));
                 half noseMask = SAMPLE_TEXTURE2D(_NoseLineMask, sampler_linear_repeat, input.uv).r;
                 albedo.rgb = lerp(albedo.rgb, _NoseLineColor.rgb, noseMask * smoothstep(_NoseLineSide, _NoseLineSide + 0.15h, side) * _NoseLineColor.a);
+            }
+            if (_ANISOTROPY)
+            {
+                half ringMask = 1.0h;
+                if (_RingMode > 2.5h && _RingMode < 3.5h && _HairMapOn > 0.5h)
+                    ringMask = SAMPLE_TEXTURE2D(_HairMap, sampler_linear_repeat, input.uv).r;
+                GalaxyApplyHairRing(albedo.rgb, input, normal, tangent, bitangent, viewDir, SafeNormalize(keyDir + viewDir),
+                    half3(1, 1, 1), 1.0h - band, ringMask, GalaxyRampRowV(input.uv), 0.0h, 1.0h);
             }
             albedo.rgb *= lerp(half3(1, 1, 1), keyColor, _IllustrationLight);
         }
@@ -1056,76 +1140,8 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
 
     if (_ANISOTROPY)
     {
-        // 異方性ハイライト(髪の天使の輪): 髪の流れ(接線か従法線)に沿った細長い光。向きを法線側へずらして位置を動かす。
-        // _AnisoJitterStrength > 0 のときは毛束(流れと直交する UV 方向)に沿って位置を上下に波打たせ、板ポリ感のない繊細な毛束ツヤにする
-        float3 strand = _AnisoDirection < 0.5h ? tangent : bitangent;
-        float jitter = 0.0;
-        if (_AnisoJitterStrength > 0.001h)
-        {
-            float2 juv = _AnisoDirection < 0.5h ? input.uv.yx : input.uv.xy;
-            float jn = GalaxyValueNoise2(float2(juv.x * _AnisoJitterScale, juv.y * _AnisoJitterScale * 0.15)) * 0.65
-                     + GalaxyValueNoise2(float2(juv.x * _AnisoJitterScale * 2.4 + 3.7, juv.y * _AnisoJitterScale * 0.3)) * 0.35;
-            jitter = (jn * 2.0 - 1.0) * _AnisoJitterStrength;
-        }
-        float3 shifted = normalize(strand + normal * (_AnisoShift + jitter));
-        half th = dot(shifted, halfDir);
-        float3 shifted2 = normalize(strand + normal * (_Aniso2Shift + jitter * 0.8));
-        half th2 = dot(shifted2, halfDir);
-        // ピクセルあたりの変化(分岐の外で取る)。細い輪がピクセルより細くなってちらつかないように、その分だけ太らせる
-        half thWidth = fwidth(th), th2Width = fwidth(th2);
-        // 濡れ髪: 輪は細く鋭く・強く、束の山にだけ乗る(溝では消える)
-        // 形を正面ほど丸く・縁ほど細長く: 見る向きに近い所は鋭さを上げて短く、縁は下げて流れに沿って伸ばす
-        half centerShape = lerp(1.0h, lerp(0.6h, 1.6h, saturate(dot(normal, viewDir))), _AnisoCenterShape);
-        half aniso = GalaxyStrandLobe(th, _AnisoSharpness * lerp(1.0h, 2.5h, hairWet) * centerShape, thWidth);
-        if (_RingMode > 3.5h)
-        {
-            // 頂点の輪の範囲: 毛束どうしが UV を共有していても、頂点ごとに帯を持てる
-            aniso *= saturate(input.uv2.z);
-        }
-        else if (_RingMode > 2.5h)
-        {
-            // 髪の陰影マップの R: 異方性の輪を、描いた範囲(頭の上の帯)だけに出す。影の中では下の _AnisoShadowMask で消える
-            aniso *= hairMapR;
-        }
-        else if (_RingMode > 0.5h)
-        {
-            // マットキャップ: 見る向きの空間の法線で、輪を描いた球の画像を引く(光の向きに左右されない。頭の上の決まった高さに輪)
-            // UV2 の帯: 2 番目の UV の v(髪の上から毛先へ)に、見る高さでずらした位置の帯の濃さ(横は u)
-            half3 ringTex;
-            if (_RingMode < 1.5h)
-            {
-                float3 normalVS = mul((float3x3)UNITY_MATRIX_V, normal);
-                float2 muv = normalVS.xy * 0.5 + 0.5 + float2(0, _RingOffset * 0.5 + jitter * 0.2);
-                ringTex = SAMPLE_TEXTURE2D(_RingTex, sampler_linear_clamp, muv).rgb;
-            }
-            else
-            {
-                float v = input.uv2.y + _RingOffset + viewDir.y * _RingViewShift + jitter * 0.2;
-                ringTex = SAMPLE_TEXTURE2D(_RingTex, sampler_linear_clamp, float2(input.uv2.x, v)).rgb;
-            }
-            aniso = max(ringTex.r, max(ringTex.g, ringTex.b));
-        }
-        half anisoStrength = lerp(_AnisoColor.a, max(_AnisoColor.a, 0.7h) * hairClump, hairWet);
-        half anisoMask = anisoStrength * lerp(1.0h, lit1, _AnisoShadowMask);
-        if (_AnisoUseRamp > 0.5h && _SpecularRampOn > 0.5h)
-        {
-            // 天使の輪の形をランプで: 輪の外側(0)→中心(1)
-            half3 ringRamp = SAMPLE_TEXTURE2D(_SpecularRampTex, sampler_linear_clamp, float2(saturate(aniso), rampRowV)).rgb;
-            color += ringRamp * _AnisoColor.rgb * lightColor * anisoMask;
-        }
-        else
-        {
-            half ring = lerp(GalaxyTooning(aniso, _AnisoBorder, _AnisoBlur), aniso, _AnisoSoftLobe);
-            color += _AnisoColor.rgb * lightColor * ring * anisoMask;
-        }
-        // 2本目のサブ天使の輪(2段のハイライト帯)
-        if (_Aniso2Color.a > 0.001h)
-        {
-            half aniso2 = GalaxyStrandLobe(th2, _Aniso2Sharpness * lerp(1.0h, 2.0h, hairWet), th2Width);
-            half aniso2Mask = _Aniso2Color.a * hairClump * lerp(1.0h, lit1, _AnisoShadowMask);
-            half ring2 = lerp(GalaxyTooning(aniso2, _AnisoBorder, _AnisoBlur * 0.7h), aniso2, _AnisoSoftLobe);
-            color += _Aniso2Color.rgb * lightColor * ring2 * aniso2Mask;
-        }
+        GalaxyApplyHairRing(color, input, normal, tangent, bitangent, viewDir, halfDir,
+            lightColor, lit1, hairMapR, rampRowV, hairWet, hairClump);
     }
 
     if (_BACKLIGHT)
