@@ -23,6 +23,10 @@ namespace GalaxyToon
         [Tooltip("流れ出す前に、まぶたのふちに涙が溜まってふくらむ秒数。0 ですぐ流れる。")] public float poolTime = 1.2f;
         [Tooltip("溜まった涙の大きさ(粒の何倍)。")] public float poolSize = 1.6f;
         [SerializeField, HideInInspector] private Source foundFor;
+        [SerializeField, HideInInspector] private int[] found; // 自動で見つけた出始め(手で入れた番号と見分ける)
+        private Source? searchedFor; // 探しても見つからなかった(毎フレーム探し直して警告を出し続けない)
+        private SkinnedMeshRenderer preparedFace;
+        private Mesh preparedMesh;
 
         [Header("流れ")]
         [Tooltip("流れる速さ(m/秒)。")] public float speed = 0.03f;
@@ -87,8 +91,12 @@ namespace GalaxyToon
         private bool Prepare()
         {
             if (face == null || face.sharedMesh == null) return false;
+            CheckFace();
             if (neighbors == null)
             {
+                preparedFace = face;
+                preparedMesh = face.sharedMesh;
+                searchedFor = null;
                 // 頂点のつながり(同じ位置の頂点は UV の継ぎ目でも1つとみなす)。焼いたメッシュから読む(元の FBX が Read/Write OFF でも読める)
                 Bake();
                 Mesh m = baked;
@@ -112,8 +120,20 @@ namespace GalaxyToon
                     }
                 for (int i = 0; i < v.Length; i++) if (group[i] != i) neighbors[i] = neighbors[group[i]];
             }
-            if (startVertices == null || startVertices.Length == 0 || foundFor != source) FindStartVertices();
-            return startVertices.Length > 0;
+            if ((startVertices == null || startVertices.Length == 0 || foundFor != source) && searchedFor != source) FindStartVertices();
+            return startVertices != null && startVertices.Length > 0;
+        }
+
+        /// <summary>顔・メッシュが替わっていたら、つながりを作り直させる。頂点の番号が合わなくなるときは、流れている涙と自動で見つけた出始めも捨てる。</summary>
+        private void CheckFace()
+        {
+            if (neighbors == null) return;
+            bool renumbered = face != preparedFace || face.sharedMesh.vertexCount != neighbors.Length;
+            if (!renumbered && face.sharedMesh == preparedMesh) return;
+            neighbors = null;
+            if (!renumbered) return;
+            tears.Clear();
+            if (startVertices != null && found != null && System.Linq.Enumerable.SequenceEqual(startVertices, found)) startVertices = new int[0];
         }
 
         private void Bake()
@@ -128,6 +148,7 @@ namespace GalaxyToon
 
         private void StartTear(int start)
         {
+            if (start < 0 || start >= neighbors.Length) return; // 手で入れた番号が、この顔に無い
             Bake();
             // いちばん低い隣へたどる。前へ出すぎ(鼻の下)・後ろへ行きすぎ(耳)は避けるため、下がる量を優先
             var path = new List<int> { start };
@@ -237,7 +258,8 @@ namespace GalaxyToon
         [ContextMenu("涙の出始めを自動で探す")]
         public void FindStartVertices()
         {
-            if (face == null) return;
+            if (face == null || face.sharedMesh == null) return;
+            CheckFace();
             if (neighbors == null) { startVertices = new int[0]; Prepare(); return; } // つながりを作ってから戻ってくる
             var eyes = new List<Transform>();
             var animator = face.GetComponentInParent<Animator>();
@@ -246,7 +268,7 @@ namespace GalaxyToon
             if (eyes.Count == 0)
                 foreach (Transform t in face.transform.root.GetComponentsInChildren<Transform>(true))
                     if (t.name.Contains("Eye") && t.GetComponent<Renderer>() == null && (t.name.Contains("_L_") || t.name.Contains("_R_") || t.name.Contains("Left") || t.name.Contains("Right"))) eyes.Add(t);
-            if (eyes.Count == 0) { Debug.LogWarning("[Tears] 目のボーンが見つかりません。startVertices を手で入れてください。"); return; }
+            if (eyes.Count == 0) { searchedFor = source; Debug.LogWarning("[Tears] 目のボーンが見つかりません。startVertices を手で入れてください。"); return; }
             Bake();
             Transform root = face.transform.root;
             var result = new List<int>();
@@ -293,7 +315,9 @@ namespace GalaxyToon
                 if (best >= 0) result.Add(best);
             }
             startVertices = result.ToArray();
+            found = result.ToArray();
             foundFor = source;
+            searchedFor = result.Count == 0 ? source : (Source?)null;
         }
 
         private static void DestroyObj(Object o)

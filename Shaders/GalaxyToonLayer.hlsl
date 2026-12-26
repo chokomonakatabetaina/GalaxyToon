@@ -56,15 +56,15 @@ void GalaxyApplyLayer(inout half3 albedo, inout half3 glow, float2 uv0,
 void GalaxyApplyLayers(inout half3 albedo, out half3 glow, float2 uv0)
 {
     glow = 0;
-    if (_LAYER1)
+    if (_LAYER1 && _Layer1Fade * _Layer1Color.a > 0.0h) // 消えている層は画像を読まない
     {
         GalaxyApplyLayer(albedo, glow, uv0, TEXTURE2D_ARGS(_Layer1Tex, sampler_linear_repeat), _Layer1Mask, _Layer1Tex_ST, _Layer1Color, _Layer1Blend, _Layer1Scroll, _Layer1Animate, _Layer1Fade, _Layer1Blink, _Layer1BlinkPhase, _Layer1Unlit);
     }
-    if (_LAYER2)
+    if (_LAYER2 && _Layer2Fade * _Layer2Color.a > 0.0h)
     {
         GalaxyApplyLayer(albedo, glow, uv0, TEXTURE2D_ARGS(_Layer2Tex, sampler_linear_repeat), _Layer2Mask, _Layer2Tex_ST, _Layer2Color, _Layer2Blend, _Layer2Scroll, _Layer2Animate, _Layer2Fade, _Layer2Blink, _Layer2BlinkPhase, _Layer2Unlit);
     }
-    if (_LAYER3)
+    if (_LAYER3 && _Layer3Fade * _Layer3Color.a > 0.0h)
     {
         GalaxyApplyLayer(albedo, glow, uv0, TEXTURE2D_ARGS(_Layer3Tex, sampler_linear_repeat), _Layer3Mask, _Layer3Tex_ST, _Layer3Color, _Layer3Blend, _Layer3Scroll, _Layer3Animate, _Layer3Fade, _Layer3Blink, _Layer3BlinkPhase, _Layer3Unlit);
     }

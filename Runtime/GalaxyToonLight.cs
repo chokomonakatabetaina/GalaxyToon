@@ -36,7 +36,7 @@ namespace GalaxyToon
 
         private void OnEnable() => Apply();
         private void Update() => Apply();
-        private void OnValidate() => Apply();
+        private void OnValidate() { if (isActiveAndEnabled) Apply(); }
 
         // 無効にしたらメインライトへ戻す(方向 0 = 未設定扱い)。キャラ 1 体だけのライトは 0 にして、グローバルの値に戻す
         private void OnDisable()
@@ -50,7 +50,10 @@ namespace GalaxyToon
             Vector3 toLight = -transform.forward;
             if (target == null)
             {
+                // 照らしていたキャラが消えただけなら、全キャラ用の光にしない(対象を自分で空にしたときは、全キャラ用に戻る)
+                if (!ReferenceEquals(target, null) && !ReferenceEquals(scannedTarget, null) && target == scannedTarget) return;
                 ReleaseRenderers();
+                scannedTarget = null;
                 Shader.SetGlobalVector(DirectionId, new Vector4(toLight.x, toLight.y, toLight.z, 0f));
                 Shader.SetGlobalColor(ColorId, color * intensity);
                 Shader.SetGlobalFloat(NightId, night);
@@ -85,7 +88,7 @@ namespace GalaxyToon
         {
             Write(Vector4.zero, Vector4.zero);
             renderers.Clear();
-            scannedTarget = null;
+            nextScan = 0f; // scannedTarget は残す(OFF の間に対象が消えても見分けられるように)
         }
 
         private void Write(Vector4 direction, Vector4 lightColor)

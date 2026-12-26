@@ -20,6 +20,12 @@ Shader "Hidden/GalaxyToon/Screen"
         float4 _GalaxyGlow2;   // x=光らせる最大の距離(m。0=どこでも。キャラだけに絞る: 背景は奥なので光らない)
         float4 _GalaxyPaint;   // x=半径(px) y=色の段の数(0=しない) z=効き
         TEXTURE2D_X(_GalaxyGlowTex);
+
+        /// 奥行き(m)。正投影のカメラの深度は、もともと奥行きに比例している
+        float GalaxyEyeDepth(float raw)
+        {
+            return unity_OrthoParams.w > 0.5 ? LinearDepthToEyeDepth(raw) : LinearEyeDepth(raw, _ZBufferParams);
+        }
         ENDHLSL
 
         Pass
@@ -37,7 +43,7 @@ Shader "Hidden/GalaxyToon/Screen"
                 float2 uv = input.texcoord;
                 half4 color = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
                 float2 texel = _GalaxyLine.x / _ScreenParams.xy;
-                float d0 = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+                float d0 = GalaxyEyeDepth(SampleSceneDepth(uv));
                 float3 n0 = SampleSceneNormals(uv);
                 const float2 dirs[4] = { float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1) };
                 half edge = 0;
@@ -45,7 +51,7 @@ Shader "Hidden/GalaxyToon/Screen"
                 for (int i = 0; i < 4; i++)
                 {
                     float2 o = uv + dirs[i] * texel;
-                    float d = LinearEyeDepth(SampleSceneDepth(o), _ZBufferParams);
+                    float d = GalaxyEyeDepth(SampleSceneDepth(o));
                     // 外形: となりが十分手前なら、この画素(奥)に線を置く(線はシルエットの外側。キャラが痩せない)
                     half outer = smoothstep(_GalaxyLine.y, _GalaxyLine.y * 2.0, (d0 - d) / max(d0, 1e-3));
                     // 内側: 深度は近いのに法線が大きく違う所(指・重なり・部位の境目)
@@ -82,7 +88,7 @@ Shader "Hidden/GalaxyToon/Screen"
             half Near(float2 uv)
             {
                 if (_GalaxyGlow2.x <= 0.0) return 1.0h;
-                float d = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+                float d = GalaxyEyeDepth(SampleSceneDepth(uv));
                 return d <= _GalaxyGlow2.x ? 1.0h : 0.0h;
             }
 
@@ -158,24 +164,38 @@ Shader "Hidden/GalaxyToon/Screen"
                 half4 original = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
                 float2 texel = 1.0 / _ScreenParams.xy;
                 int r = (int)clamp(_GalaxyPaint.x, 1, 4);
-                half3 mean[4] = { (half3)0, (half3)0, (half3)0, (half3)0 };
-                half3 sq[4] = { (half3)0, (half3)0, (half3)0, (half3)0 };
+                half3 o = original.rgb, o2 = o * o;
+                half3 mean[4] = { o, o, o, o };
+                half3 sq[4] = { o2, o2, o2, o2 };
                 const int2 quad[4] = { int2(-1, -1), int2(1, -1), int2(-1, 1), int2(1, 1) };
                 half count = (r + 1) * (r + 1);
                 [unroll]
                 for (int q = 0; q < 4; q++)
                 {
                     [loop]
-                    for (int y = 0; y <= r; y++)
+                    for (int y = 1; y <= r; y++)
                     {
                         [loop]
-                        for (int x = 0; x <= r; x++)
+                        for (int x = 1; x <= r; x++)
                         {
                             half3 c = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + float2(x * quad[q].x, y * quad[q].y) * texel).rgb;
                             mean[q] += c;
                             sq[q] += c * c;
                         }
                     }
+                }
+                // 区画どうしの境(十字の上)は、となり合う 2 つの区画が同じ画素を使う。1 回だけ読んで両方へ足す
+                [loop]
+                for (int i = 1; i <= r; i++)
+                {
+                    half3 left = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + float2(-i, 0) * texel).rgb;
+                    half3 right = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + float2(i, 0) * texel).rgb;
+                    half3 down = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + float2(0, -i) * texel).rgb;
+                    half3 up = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + float2(0, i) * texel).rgb;
+                    mean[0] += left + down;   sq[0] += left * left + down * down;
+                    mean[1] += right + down;  sq[1] += right * right + down * down;
+                    mean[2] += left + up;     sq[2] += left * left + up * up;
+                    mean[3] += right + up;    sq[3] += right * right + up * up;
                 }
                 half best = 1e9;
                 half3 result = original.rgb;

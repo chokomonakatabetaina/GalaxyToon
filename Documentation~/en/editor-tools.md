@@ -267,7 +267,9 @@ Adds **GalaxyToonSeeThroughBangs** to the root of the selected character. In Pla
 - The character has a Humanoid Animator.
 - The hair material uses `GalaxyShader/Toon` and its name contains `hair`.
 
-If the hair is swapped in Play mode (a renderer is removed, a mesh changes, or hair is added), the component checks every 0.5 seconds and rebuilds. Changing the strength on the component in Play mode also takes effect (since 1.0.3).
+If the hair is swapped in Play mode (a renderer is removed, a mesh or material changes, or hair is added), the component checks every 0.5 seconds and rebuilds. Changing the strength on the component in Play mode also takes effect (since 1.0.3).
+
+Removing the component in Play mode puts the original hair materials back (values written to the hair materials while it was attached are not copied to the originals). To pause the effect, disable the component instead.
 
 ## Enable Hair Shadow
 

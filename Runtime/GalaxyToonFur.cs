@@ -23,9 +23,14 @@ namespace GalaxyToon
         public static int DrawCount;
         private static readonly int ShellId = Shader.PropertyToID("_FurShell");
         private static readonly int ForceId = Shader.PropertyToID("_FurForce");
+        private static readonly int LocalLightDirId = Shader.PropertyToID("_GalaxyLocalLightDir");
+        private static readonly int LocalLightColorId = Shader.PropertyToID("_GalaxyLocalLightColor");
+        private const float WarpSpeed = 100f; // m/秒。これより速い動きは、ワープ(瞬間移動)とみなす
+        private const float MaxForce = 3f;    // なびく強さの上限(毛の長さの何倍か)
         private Renderer target;
         private Mesh baked;
         private MaterialPropertyBlock[] blocks;
+        private MaterialPropertyBlock bodyBlock;
         private Vector3 prevPos, velocity, force;
         private int bakedFrame = -1;
 
@@ -51,8 +56,9 @@ namespace GalaxyToon
                 Vector3 pos = transform.position;
                 velocity = (pos - prevPos) / dt;
                 prevPos = pos;
+                if (velocity.sqrMagnitude > WarpSpeed * WarpSpeed) velocity = Vector3.zero;
                 // なびき: 動きと逆向きへ倒れ、止まると戻る
-                force = Vector3.Lerp(force, -velocity * sway * 0.1f, 1f - Mathf.Exp(-stiffness * dt));
+                force = Vector3.Lerp(force, Vector3.ClampMagnitude(-velocity * sway * 0.1f, MaxForce), 1f - Mathf.Exp(-stiffness * dt));
             }
             Draw();
         }
@@ -78,15 +84,23 @@ namespace GalaxyToon
             // 焼いたメッシュ(useScale=true)は拡大率を外したローカル座標なので、拡大込みの行列で描く(FBX の 100 倍などの読み込み拡大があっても正しい大きさ)
             Matrix4x4 matrix = transform.localToWorldMatrix;
             Bounds bounds = target.bounds; bounds.Expand(0.1f);
+            bodyBlock ??= new MaterialPropertyBlock();
+            target.GetPropertyBlock(bodyBlock);
+            Vector4 lightDir = bodyBlock.GetVector(LocalLightDirId), lightColor = bodyBlock.GetVector(LocalLightColorId); // キャラ 1 体だけのライト(無ければ 0)
             for (int i = 0; i < shells; i++)
             {
                 MaterialPropertyBlock b = blocks[i];
                 b.SetFloat(ShellId, (i + 1f) / shells);
                 b.SetVector(ForceId, force);
+                b.SetVector(LocalLightDirId, lightDir);
+                b.SetVector(LocalLightColorId, lightColor);
                 var rp = new RenderParams(furMaterial)
                 {
                     layer = gameObject.layer, matProps = b, worldBounds = bounds,
                     shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false,
+                    // 既定のままだと、体と違う光の層・シーン全体の環境光で照らされる
+                    renderingLayerMask = target.renderingLayerMask,
+                    lightProbeUsage = target.lightProbeUsage == LightProbeUsage.Off ? LightProbeUsage.Off : LightProbeUsage.BlendProbes,
                 };
                 if (subMesh >= 0) { Graphics.RenderMesh(rp, mesh, Mathf.Min(subMesh, mesh.subMeshCount - 1), matrix); DrawCount++; }
                 else for (int s = 0; s < mesh.subMeshCount; s++) { Graphics.RenderMesh(rp, mesh, s, matrix); DrawCount++; }

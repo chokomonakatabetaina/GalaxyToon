@@ -99,7 +99,7 @@ namespace GalaxyToon
                 var sourceMesh = skinned != null ? skinned.sharedMesh : filter.sharedMesh;
                 if (!receives || sourceMesh == null) continue;
                 var surface = new Surface { renderer = source, skinned = skinned, mesh = skinned != null ? new Mesh { name = "Rain surface snapshot" } : Instantiate(sourceMesh) };
-                if (skinned != null) skinned.BakeMesh(surface.mesh);
+                if (skinned != null) skinned.BakeMesh(surface.mesh, true); // 拡大率を外して焼く(あとで TransformPoint が掛けるので、2 重になる)
                 surface.mesh.GetVertices(surface.vertices);
                 // BakeMesh also works for imported meshes with Read/Write disabled.
                 for (int sub = 0; sub < surface.mesh.subMeshCount && sub < materials.Length; sub++)
@@ -146,7 +146,7 @@ namespace GalaxyToon
                 if (source == null || !source.enabled || !source.gameObject.activeInHierarchy || !source.isVisible) continue;
                 if (surface.skinned != null)
                 {
-                    surface.skinned.BakeMesh(surface.mesh);
+                    surface.skinned.BakeMesh(surface.mesh, true);
                     surface.mesh.GetVertices(surface.vertices);
                 }
                 // アニメーション後の実際の面積・向きで雨を配分する。初期姿勢の面だけに集中させない。

@@ -51,11 +51,29 @@ void GalaxyNetDent(float2 uv, inout half3 normal, float3 tangent, float3 bitange
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 
+/// 深度テクスチャ・SV_Position の z の値を、カメラからの奥行き(m)に直す。平行投影は値がまっすぐ並ぶので式が違う
+float GalaxyEyeDepth(float rawDepth)
+{
+    #if UNITY_REVERSED_Z
+        float linear01 = 1.0 - rawDepth;
+    #else
+        float linear01 = rawDepth;
+    #endif
+    return unity_OrthoParams.w > 0.5 ? lerp(_ProjectionParams.y, _ProjectionParams.z, linear01) : LinearEyeDepth(rawDepth, _ZBufferParams);
+}
+
+/// 奥行き eyeDepth の所での 1m が、画面の UV でいくつか。平行投影は奥行きによらない。
+/// 絶対値: テクスチャ描画で投影が上下反転しても(画面 UV 側で補正済み)向きを変えない
+float2 GalaxyScreenUVPerMeter(float eyeDepth)
+{
+    return abs(float2(UNITY_MATRIX_P._m00, UNITY_MATRIX_P._m11)) * 0.5 / (unity_OrthoParams.w > 0.5 ? 1.0 : max(eyeDepth, 0.1));
+}
+
 half GalaxyHairShadowSample(float2 uv, float selfDepth, float bias)
 {
     uv = saturate(uv);
     half isHair = SAMPLE_TEXTURE2D_X(_CameraNormalsTexture, sampler_point_clamp, uv).a;
-    float hairDepth = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+    float hairDepth = GalaxyEyeDepth(SampleSceneDepth(uv));
     // 手前に髪があり、かつ離れすぎていない(背景や別キャラの誤判定を防ぐため 25cm 以内に制限)
     return (isHair > 0.5h && hairDepth < selfDepth - bias && selfDepth - hairDepth < 0.25) ? 1.0h : 0.0h;
 }
@@ -69,9 +87,9 @@ half GalaxyHairShadow(float4 positionCS, half3 lightDir)
     if (_GalaxyHairShadowOn > 0.5) // 法線プリパスの無いカメラでは読まない
     {
         float2 screenUV = GetNormalizedScreenSpaceUV(positionCS);
-        float selfDepth = LinearEyeDepth(positionCS.z, _ZBufferParams);
+        float selfDepth = GalaxyEyeDepth(positionCS.z);
         float3 lightVS = mul((float3x3)UNITY_MATRIX_V, lightDir);
-        float2 offset = lightVS.xy * (_HairShadowDistance * 0.01 / max(selfDepth, 0.1)) * abs(float2(UNITY_MATRIX_P._m00, UNITY_MATRIX_P._m11)) * 0.5;
+        float2 offset = lightVS.xy * (_HairShadowDistance * 0.01) * GalaxyScreenUVPerMeter(selfDepth);
         float2 baseUV = screenUV + offset;
         float bias = _HairShadowBias * 0.01;
         if (_HairShadowSoftness <= 0.01h)
@@ -177,9 +195,8 @@ half3 GalaxyEyeShade(GalaxyEyeData e, half3 albedo, half3 lightDir)
     albedo = lerp(albedo, albedo * _EyeLidShadowColor.rgb, lid * _EyeLidShadowColor.a * e.inside);
     // 光の溜まり: 光の向きを画面に写し、その反対の側・下ほど明るい三日月
     float2 lightScreen = float2(dot(UNITY_MATRIX_V[0].xyz, lightDir), dot(UNITY_MATRIX_V[1].xyz, lightDir));
-    float len = length(lightScreen);
-    float2 away = len > 1e-3 ? -lightScreen / len : float2(0, -1);
-    away = normalize(away + float2(0, -0.8)); // 下へ寄せる(光の溜まりは瞳の下にできる)
+    // 写した長さのまま使う(長さ 1 にそろえると、カメラの近くの光で向きが定まらず、少し動いただけで溜まりが左右に跳ぶ)
+    float2 away = normalize(-lightScreen + float2(0, -0.8) + 1e-5); // 下へ寄せる(光の溜まりは瞳の下にできる)
     half size = max(_EyeCausticSize, 0.05h);
     float2 qn = e.q / radius;
     half caustic = smoothstep(1.0h - size, 1.0h, (half)dot(qn, away) * 0.5h + 0.5h) * (1.0h - smoothstep(0.75h, 0.98h, (half)length(qn)));
@@ -244,11 +261,8 @@ half3 GalaxyEyeGlow(GalaxyEyeData e)
 
 // ---------------------------------------------------------------- ラメ
 // UV のマスごとに小さな鏡の粒(向きがランダムに傾く)を置き、光を視線へ反射した粒だけが光る。動くとまたたく
-half3 GalaxyGlitter(float2 uv, half3 normal, float3 tangent, float3 bitangent, half3 viewDir, half3 lightDir)
+half GalaxyGlitterLayer(float2 p, half3 normal, float3 tangent, float3 bitangent, half3 viewDir, half3 lightDir)
 {
-    half mask = SAMPLE_TEXTURE2D(_GlitterMask, sampler_linear_repeat, uv).r;
-    if (mask <= 0.001h) return 0;
-    float2 p = uv * _GlitterScale;
     float2 cell = floor(p);
     float2 f = frac(p);
     half sum = 0;
@@ -265,6 +279,20 @@ half3 GalaxyGlitter(float2 uv, half3 normal, float3 tangent, float3 bitangent, h
         half spark = pow(saturate(dot(reflect(-lightDir, flake), viewDir)), _GlitterSharpness * 6.0);
         sum += dotShape * spark;
     }
+    return sum;
+}
+
+half3 GalaxyGlitter(float2 uv, half3 normal, float3 tangent, float3 bitangent, half3 viewDir, half3 lightDir)
+{
+    float2 p = uv * _GlitterScale;
+    // 遠くではマスが 1 画素より細かくなり、画素ごとに別の粒に当たって砂嵐のようにちらつく。
+    // 粒の幅が 2 画素より小さくならないよう、マスを 2 倍・4 倍…に広げ、段の間は混ぜる(近くは今までどおり)
+    float level = max(log2(max(length(ddx(p)), length(ddy(p))) / _GlitterSize), 0.0); // 画面の変化は、マスクでの分岐より前に取る
+    half mask = SAMPLE_TEXTURE2D(_GlitterMask, sampler_linear_repeat, uv).r;
+    if (mask <= 0.001h) return 0;
+    p *= exp2(-floor(level));
+    half sum = GalaxyGlitterLayer(p, normal, tangent, bitangent, viewDir, lightDir);
+    if (level > 0.0) sum = lerp(sum, GalaxyGlitterLayer(p * 0.5, normal, tangent, bitangent, viewDir, lightDir), (half)frac(level));
     return _GlitterTint.rgb * _GlitterTint.a * saturate(sum * 3.0h) * mask;
 }
 

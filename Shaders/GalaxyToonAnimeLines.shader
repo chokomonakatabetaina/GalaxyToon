@@ -49,7 +49,8 @@ Shader "Hidden/GalaxyToon/AnimeLines"
 
         float Eye(float2 uv)
         {
-            return LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+            float raw = SampleSceneDepth(uv);
+            return unity_OrthoParams.w > 0.5 ? LinearDepthToEyeDepth(raw) : LinearEyeDepth(raw, _ZBufferParams); // 正投影の深度は、もともと奥行きに比例している
         }
 
         half3 Saturate(half3 c, half amount)
@@ -68,6 +69,7 @@ Shader "Hidden/GalaxyToon/AnimeLines"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float2 uv = input.texcoord;
                 half4 color = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
                 // 半透明の髪などが手前にある所は、その下の線を描かない
@@ -134,6 +136,7 @@ Shader "Hidden/GalaxyToon/AnimeLines"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float2 uv = input.texcoord;
                 half4 color = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
                 // 2つの輪で 16 点をぼかす（明るい所だけ）
@@ -157,8 +160,8 @@ Shader "Hidden/GalaxyToon/AnimeLines"
                 }
 
                 half3 glow = sum / max(weight, 1e-3h);
-                // スクリーン合成（白飛びさせずに柔らかく明るく）
-                color.rgb = 1.0h - (1.0h - color.rgb) * (1.0h - glow * _GlowStrength);
+                // スクリーン合成（白飛びさせずに柔らかく明るく）。1 を超える光（HDR）には足さない（ふつうの式だと、明るい所ほど暗く・黒くなる）
+                color.rgb += glow * _GlowStrength * (1.0h - saturate(color.rgb));
                 return color;
             }
             ENDHLSL

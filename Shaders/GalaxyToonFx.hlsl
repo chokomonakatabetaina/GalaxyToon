@@ -118,6 +118,7 @@ float3 GalaxyFoamLayer(float2 p, half amount, half size, half pop, half merge)
     float2 cell = floor(p);
     float2 f = frac(p);
     float d = 1e3, d1 = 1e3, d2 = 1e3, dome = 0;
+    UNITY_BRANCH if (amount > 0.0h) // 泡の無い所(マスクの外など)は 9 マスを回さない
     [unroll] for (int y = -1; y <= 1; y++)
     [unroll] for (int x = -1; x <= 1; x++)
     {
@@ -153,9 +154,11 @@ float3 GalaxyFoam(float2 p, half density, half size, half pop, half merge)
 }
 
 // ---- 雨: ワールド座標で作るので、地面・屋根・壁・キャラのどこに貼っても同じ雨になる
-/// 上を向いた面の波紋。マスごとに雨粒が落ち、輪が広がって消える。2層ずらして重ねる。高さ(-1〜1)を返す
-float GalaxyRainRipples(float2 p, half amount, half speed)
+/// 上を向いた面の波紋。マスごとに雨粒が落ち、輪が広がって消える。2層ずらして重ねる。高さ(-1〜1)を返す。
+/// 遠くで輪が 2 画素より細くなる所は、輪を太く・低くする(細いままだと、離れた床が一面のちらつきになる)
+float GalaxyRainRipples(float2 p, half amount, half speed, float cellsPerPixel)
 {
+    float width = max(1.0 / 14.0, cellsPerPixel * 2.0);
     float h = 0;
     [unroll] for (int layer = 0; layer < 2; layer++)
     {
@@ -169,11 +172,11 @@ float GalaxyRainRipples(float2 p, half amount, half speed)
             if (rnd2.x > amount) continue;                                  // 小雨ほど粒が落ちないマスが増える
             float t = frac(_Time.y * speed * (0.8 + 0.4 * rnd2.y) + rnd.x);  // 落ちてから 0→1
             float d = length(q - (c + 0.2 + 0.6 * rnd)) - t * 0.9;         // 輪からの距離(輪は広がる)
-            float ring = saturate(1.0 - abs(d) * 14.0);
-            h += sin(d * 60.0) * ring * (1.0 - t) * (1.0 - t);              // 広がるほど弱く
+            float ring = saturate(1.0 - abs(d) / width);
+            h += sin(d * (60.0 / 14.0) / width) * ring * (1.0 - t) * (1.0 - t); // 広がるほど弱く
         }
     }
-    return h;
+    return h / (14.0 * width) * saturate(1.5 - width * 3.0); // 輪がマスより広くなる前に消す
 }
 
 /// 立った面を流れ落ちるしずく。縦の列ごとに1粒、ときどき止まりながら下へ。粒の後ろに細い濡れた跡。高さ(0〜1)を返す
@@ -196,7 +199,7 @@ float4 GalaxyRainStreaks(float2 p, half amount, half speed)
 }
 
 // ---- 傷: UV のマスごとに1本、向き・長さがランダムな細い線分。量が多いほど線のあるマスが増える
-float GalaxyScratches(float2 p, half amount)
+float GalaxyScratches(float2 p, half amount, float cellsPerPixel)
 {
     float2 cell = floor(p);
     float s = 0;
@@ -214,16 +217,26 @@ float GalaxyScratches(float2 p, half amount)
         float h = saturate(dot(pa, ba) / dot(ba, ba));
         float d = length(pa - ba * h);
         float w = 0.012 + 0.025 * r2.y;
-        s = max(s, saturate((w - d) / 0.01 + 0.5) * (1.0 - 0.6 * abs(h * 2.0 - 1.0)));   // 両端ほど浅い
+        float drawn = max(w, cellsPerPixel * 0.5);                                      // 1 画素より細い傷は 1 画素に太らせ、その分浅く(途切れてちらつかない)
+        s = max(s, saturate((drawn - d) / max(0.01, cellsPerPixel) + 0.5) * (w / drawn) * (1.0 - 0.6 * abs(h * 2.0 - 1.0)));   // 両端ほど浅い
     }
     return s;
 }
+
+/// 粒の大きさ(マスの単位の半径)が 1 画素以下なら 0、3 画素以上なら 1。画素より細かい粒は、拾う・拾わないが画素ごとに変わってちらつくので、形を消して平均のつやだけ残す
+half GalaxyFxDetail(float radius, float cellsPerPixel) { return (half)saturate(radius / max(cellsPerPixel, 1e-6) * 0.5 - 0.5); }
 
 GalaxyToonFxResult GalaxyToonFx(float2 uv, float3 positionWS, float3 positionOS, half3 normal, float3 tangentWS, float3 bitangentWS)
 {
     GalaxyToonFxResult r;
     half4 maskA = SAMPLE_TEXTURE2D(_FxMask, sampler_linear_repeat, uv);
     half3 mask = maskA.rgb;
+    // 画面の 1 画素が覆う大きさ(UV と m)。この関数は全ピクセル共通の分岐から呼ばれるので、画面微分は安全
+    float uvPerPixel = max(length(ddx(uv)), length(ddy(uv)));
+    float metersPerPixel = max(length(ddx(positionWS)), length(ddy(positionWS)));
+    // 汚れ・錆び・染み込みの模様の座標。骨で動くメッシュの positionOS は動いた後の形なので、模様が体の上を流れる。UV に貼れば流れない
+    bool noiseUV = _FxNoiseUV > 0.5h;
+    float3 noisePos = noiseUV ? float3(uv, 0.0) : positionOS;
 
     // 量(キャラ全体で GalaxyToonEffects が動かす) × 受ける強さ(部位ごと。服は汗 0 など) × 場所のマスク
     half wetAmount = _WetAmount * _WetReceive * mask.r;
@@ -238,7 +251,7 @@ GalaxyToonFxResult GalaxyToonFx(float2 uv, float3 positionWS, float3 positionOS,
     {
         if (sweatAmount > 0.001h)
         {
-            drops = GalaxySweatDroplets(uv, _SweatScale, _SweatSize, sweatAmount, _SweatFlow);
+            drops = GalaxySweatDroplets(uv, _SweatScale, _SweatSize, sweatAmount, _SweatFlow) * GalaxyFxDetail(_SweatSize, uvPerPixel * _SweatScale);
             r.sweat = (half)drops.x;
         }
     }
@@ -306,15 +319,19 @@ GalaxyToonFxResult GalaxyToonFx(float2 uv, float3 positionWS, float3 positionOS,
         half upRipple = up * _RainRipples; // 服・髪の跳ね返りは表面パーティクルで描く
         if (upRipple > 0.001h)
         {
-            float ripple = GalaxyRainRipples(positionWS.xz * _RainScale, rainAmount, _RainSpeed);
+            float ripple = GalaxyRainRipples(positionWS.xz * _RainScale, rainAmount, _RainSpeed, metersPerPixel * _RainScale);
             rainHeight += ripple * 0.5 * upRipple;
             r.rain = max(r.rain, saturate(abs(ripple)) * upRipple);
         }
         if (side > 0.001h && _RainFlowAmount > 0.001h)
         {
-            // 面に沿った横の座標: 法線を水平にした向きと直交する向き
-            float2 across = normalize(float2(-normal.z, normal.x) + 1e-5);
-            float4 streak = GalaxyRainStreaks(float2(dot(positionWS.xz, across), positionWS.y) * _RainScale * 1.5, rainAmount * _RainFlowAmount, _RainSpeed);
+            // X 向き・Z 向きの 2 枚の壁とみなして引き、面の向きで選ぶ(横の座標を画素ごとの法線から作ると、丸い面・ノーマルマップの面で、原点から離れるほど列が潰れてノイズになる)。
+            // 位置は物体の原点から測る(歩くキャラの上で、しずくの列が横に流れない)
+            float3 rp = (positionWS - UNITY_MATRIX_M._m03_m13_m23) * _RainScale * 1.5;
+            half flowAmount = rainAmount * _RainFlowAmount;
+            half facingX = smoothstep(0.45h, 0.55h, normal.x * normal.x / max(normal.x * normal.x + normal.z * normal.z, 1e-4h));
+            float4 streak = lerp(GalaxyRainStreaks(rp.xy, flowAmount, _RainSpeed), GalaxyRainStreaks(rp.zy + float2(37.0, 0.0), flowAmount, _RainSpeed), facingX)
+                * GalaxyFxDetail(0.12, metersPerPixel * _RainScale * 1.5);
             rainHeight += streak.x * side;
             r.rain = max(r.rain, streak.x * side);
             if (streak.x * side > drops.x) drops = float4(streak.x * side, streak.yzw * side);
@@ -327,7 +344,7 @@ GalaxyToonFxResult GalaxyToonFx(float2 uv, float3 positionWS, float3 positionOS,
     UNITY_BRANCH if (_WetSoak > 0.001h && _WetAmount * _WetReceive + _SweatAmount * _SweatReceive + rainAmount > 0.001h)
     if (r.wet > 0.001h)
     {
-        float3 sq = positionWS * (_RainScale * 0.6);
+        float3 sq = (noiseUV ? noisePos : positionWS) * (_RainScale * 0.6);
         float sn = GalaxyValueNoise3(sq) * 0.55 + GalaxyValueNoise3(sq * 2.7 + 4.2) * 0.3 + GalaxyValueNoise3(sq * 7.1 + 1.3) * 0.15;
         half thr = 0.78h - 0.95h * r.wet;                       // 濡れが進むほどしきい値が下がり、染みが広がって最後は全面
         r.soak = smoothstep(thr, thr + 0.16h, (half)sn) * _WetSoak;
@@ -338,22 +355,22 @@ GalaxyToonFxResult GalaxyToonFx(float2 uv, float3 positionWS, float3 positionOS,
     half dirtAmount = _DirtAmount * _DirtReceive;
     UNITY_BRANCH if (dirtAmount > 0.001h)
     {
-        float3 dq = positionOS * _DirtScale;
+        float3 dq = noisePos * _DirtScale;
         float dn = GalaxyValueNoise3(dq) * 0.5 + GalaxyValueNoise3(dq * 2.7 + 3.1) * 0.3 + GalaxyValueNoise3(dq * 7.3 + 1.7) * 0.2;
         r.dirt = saturate((dn - (1.0 - dirtAmount * 1.05)) / 0.12);
     }
     half scratchAmount = _ScratchAmount * _DirtReceive;
-    UNITY_BRANCH if (scratchAmount > 0.001h) r.scratch = GalaxyScratches(uv * _ScratchScale, scratchAmount);
+    UNITY_BRANCH if (scratchAmount > 0.001h) r.scratch = GalaxyScratches(uv * _ScratchScale, scratchAmount, uvPerPixel * _ScratchScale);
 
     // 錆び: 物体空間のノイズ(汚れとは別の模様)。まだらに広がり、細かい粒で色の濃淡とざらつきが付く
     r.rust = 0; r.rustTone = 0.5h;
     half rustAmount = _RustAmount * _DirtReceive;
     UNITY_BRANCH if (rustAmount > 0.001h)
     {
-        float3 rq = positionOS * _RustScale + 11.3;
+        float3 rq = noisePos * _RustScale + 11.3;
         float rn = GalaxyValueNoise3(rq) * 0.5 + GalaxyValueNoise3(rq * 2.3 + 5.7) * 0.3 + GalaxyValueNoise3(rq * 6.1 + 2.9) * 0.2;
         r.rust = saturate((rn - (1.0 - rustAmount * 1.05)) / 0.2);
-        r.rustTone = (half)GalaxyValueNoise3(rq * 14.0 + 8.1);
+        r.rustTone = lerp(0.5h, (half)GalaxyValueNoise3(rq * 14.0 + 8.1), GalaxyFxDetail(0.5, (noiseUV ? uvPerPixel : metersPerPixel) * _RustScale * 14.0));
     }
 
     // 粒・筋・泡・波紋の高さから法線をずらす(粘る液・泡は盛り上がる、傷はへこむ)

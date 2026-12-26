@@ -11,7 +11,7 @@ namespace GalaxyToon
     {
         [Tooltip("頭ボーン。空なら自動で探す。")]
         public Transform head;
-        [Tooltip("顔の Renderer。空なら自動で探す。")]
+        [Tooltip("顔の Renderer。空なら自動で探す(顔を替えても探し直す)。自動で見つからない顔だけ入れる。")]
         public List<Renderer> faceRenderers = new List<Renderer>();
         [Tooltip("頭ボーンから頭の中心までのずれ(m、キャラの向きで。上・前)。「顔を球として塗る」の球の中心。")]
         public Vector2 centerOffset = new Vector2(0.09f, 0.01f);
@@ -25,6 +25,7 @@ namespace GalaxyToon
         private static readonly int FaceUpId = Shader.PropertyToID("_FaceUp");
         private static readonly int FaceCenterId = Shader.PropertyToID("_FaceCenter");
         private Vector3 rightInHead, upInHead;
+        private readonly List<Renderer> faces = new List<Renderer>(); // faceRenderers と、自動で見つけた顔。faceRenderers には書かない(シーンに保存され、顔を替えると古い物だけが残る)
         private readonly List<Renderer> bodyRenderers = new List<Renderer>(); // SDF を体の向きで使う Renderer(体など)
         private static readonly int UseFaceSdfId = Shader.PropertyToID("_UseFaceSdf");
         private static readonly int FaceShadingId = Shader.PropertyToID("_FaceShading");
@@ -79,9 +80,18 @@ namespace GalaxyToon
                 tipRenderers.Clear();
                 perspectiveRenderers.Clear();
                 headForwardRenderers.Clear();
+                faces.Clear();
+                bodyRenderers.Clear();
+                foreach (Renderer r in faceRenderers) if (r != null) faces.Add(r);
                 var anyPerspective = false;
                 foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
                 {
+                    if (!faces.Contains(r))
+                        foreach (Material m in r.sharedMaterials)
+                            if (m != null && m.HasProperty(FaceShadingId) && (m.GetFloat(FaceShadingId) > 0f || m.GetFloat(SdfFollowHeadId) > 0f)) { faces.Add(r); break; }
+                    if (!faces.Contains(r))
+                        foreach (Material m in r.sharedMaterials)
+                            if (m != null && m.HasProperty(UseFaceSdfId) && m.GetFloat(UseFaceSdfId) > 0f) { bodyRenderers.Add(r); break; }
                     foreach (Material m in r.sharedMaterials)
                         if (m != null && m.HasProperty(AmbientHeadSplitId) && m.GetFloat(AmbientHeadSplitId) > 0.001f) { headForwardRenderers.Add(r); break; }
                     foreach (Material m in r.sharedMaterials)
@@ -130,7 +140,7 @@ namespace GalaxyToon
         private void OnEnable() { if (!Instances.Contains(this)) Instances.Add(this); }
         private void OnDisable() => Instances.Remove(this);
 
-        /// <summary>頭ボーン・対象の Renderer を探し、向きの基準を取る。スクリプトの再読み込みで中身が消えたとき(エディタ)は LateUpdate から呼び直す。</summary>
+        /// <summary>頭ボーンを探し、向きの基準を取る。スクリプトの再読み込みで中身が消えたとき(エディタ)は LateUpdate から呼び直す。</summary>
         private void Setup()
         {
             if (head == null)
@@ -141,17 +151,7 @@ namespace GalaxyToon
                     foreach (Transform t in GetComponentsInChildren<Transform>(true))
                         if (t.name.EndsWith("Head") && t.GetComponent<Renderer>() == null) { head = t; break; } // Swap_Head などのメッシュは除く
             }
-            if (faceRenderers.Count == 0)
-                foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
-                    foreach (Material m in r.sharedMaterials)
-                        if (m != null && m.HasProperty(FaceShadingId) && (m.GetFloat(FaceShadingId) > 0f || m.GetFloat(SdfFollowHeadId) > 0f)) { faceRenderers.Add(r); break; }
-            bodyRenderers.Clear();
-            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
-            {
-                if (faceRenderers.Contains(r)) continue;
-                foreach (Material m in r.sharedMaterials)
-                    if (m != null && m.HasProperty(UseFaceSdfId) && m.GetFloat(UseFaceSdfId) > 0f) { bodyRenderers.Add(r); break; }
-            }
+            nextTipScan = 0f; // 対象の Renderer は、次の LateUpdate で探す
             if (head == null) { enabled = false; return; }
             // 顔も SDF の体も無いキャラでも、高さの毛先のために動かす(毛先が無ければ LateUpdate は何もしない)
             forwardInHead = head.InverseTransformDirection(transform.forward);
@@ -176,7 +176,7 @@ namespace GalaxyToon
                 block.SetVector(HeadForwardId, new Vector4(forward.x, forward.y, forward.z, 1f));
                 r.SetPropertyBlock(block);
             }
-            foreach (Renderer r in faceRenderers)
+            foreach (Renderer r in faces)
             {
                 if (r == null) continue;
                 r.GetPropertyBlock(block);

@@ -22,6 +22,7 @@ TEXTURE2D(_FaceSdfTex);
 TEXTURE2D(_SoftMask);
 TEXTURE2D(_InflateMask);
 TEXTURE2D(_MatCapMask);
+TEXTURE2D(_EdgeMask);           // 縁の光のマスク(R=リム・逆光 G=リムシェード B=虹色・ベルベット A=クリアコート)
 TEXTURE2D(_ZOffsetMask);
 TEXTURE2D(_StarryMask);
 TEXTURE2D(_NoseLineMask);
@@ -76,6 +77,9 @@ CBUFFER_START(UnityPerMaterial)
     float4 _Bump2Map_ST;
     half _Bump2Scale;
     half _Bump2Emboss;
+    half _BumpShadeStrength;
+    half4 _BackFaceColor;
+    half _BackFaceShade;
     half _HueShift;
     half _Saturation;
     half _Brightness;
@@ -295,6 +299,7 @@ CBUFFER_START(UnityPerMaterial)
     half _NoseLineSide;
     half _UseIlm;
     half _RingMode;
+    half _HairLookRealism;
     half _HairMapOn;
     half _HairMapNeutral;
     half _HairMapStrength;
@@ -347,6 +352,7 @@ CBUFFER_START(UnityPerMaterial)
     half _RainSplash;
     half _RainScale;
     half _RainSpeed;
+    half _FxNoiseUV;
     half _FxBump;
     half _DirtAmount;
     half _DirtReceive;
@@ -485,41 +491,17 @@ CBUFFER_START(UnityPerMaterial)
     half _AnimeNoGloss;
 CBUFFER_END
 
-// GalaxyToonLight が毎フレーム設定する「キャラ専用の固定ライト」。未設定(0)ならシーンのメインライトを使う。
-float4 _AdvToonLightDir;
+#include "GalaxyToonGlobals.hlsl"
 float _GalaxyToonOff; // 見比べ用(グローバル): 1 なら URP 標準の PBR 計算で描き、輪郭線を消す(「シェーダー OFF」)
 float _GalaxyBakedLightOffset; // 焼いた光の明るさ - 1(グローバル。使う側のスクリプトが設定。未設定 0 = そのまま)
-half4 _AdvToonLightColor;
 // 脚のカプセル(グローバル。使う側のスクリプトが毎フレーム設定): 0・1 が左右。Start.xyz=付け根 w=半径、End.xyz=先(半径 0 なら無し)
 float4 _GalaxyLegStart0, _GalaxyLegEnd0, _GalaxyLegStart1, _GalaxyLegEnd1;
-// 後ろからの光(逆光のリム。グローバル。使う側のスクリプトが設定。a=0 なら何もしない)。xyz=光の来る向き(ワールド)
-float4 _GalaxyBackLightDir;
-half4 _GalaxyBackLightColor; // rgb=色 a=強さ
 half _GalaxyLightCeilingOff; // 1 で、どのマテリアルでも明るさの上限を使わない(ビューアのスイッチ)
 half _GalaxyLightLevel; // 光の色をそろえるときに合わせる明るさ(ビューアのライトの明るさ。0=入れていない → 1)
-half _GalaxyShadeFade; // 影をどれだけ薄くするか(ビューアの影の強さ。0=そのまま 1=影なし)
 // 明るさの上限。使わないときも 3 で止める(それより明るい値を画面へ出すと、色が黒・緑に化ける。3 でも画面では白飛びする)
 #define GALAXY_LIGHT_CEILING ((_LightCeilingOn > 0.5h && _GalaxyLightCeilingOff < 0.5h) ? _LightCeiling : 3.0h)
-// キャラ 1 体だけのライト(GalaxyToonLight の「対象」。Renderer ごとの MaterialPropertyBlock で入る。xyz=向き w=夜の量。0 ならグローバルの値)
-float4 _GalaxyLocalLightDir;
-half4 _GalaxyLocalLightColor;
 
-// Volume でまとめて調整(Galaxy Toon Volume Feature が、カメラごとに Volume の値を入れる。入っていなければ 0 = 何もしない)
-float4 _GalaxyVolumeA; // x=リムの倍率 - 1 y=影を暗くする量 z=彩度(-1〜1) w=明るさの倍率 - 1
-float4 _GalaxyVolumeB; // rgb=影の色 - 1(白 = 0) w=輪郭線の太さの倍率 - 1
-float4 _GalaxyVolumeC; // rgb=光の側の色 - 1(白 = 0) w=夜の量
-float4 _GalaxyVolumeD; // rgb=リムの色 - 1(白 = 0)
-
-/// Volume の調整: 影の側を影の色で染めて暗くし、彩度・明るさを変える(lit は光の当たり具合 0〜1)
-half3 GalaxyVolumeAdjust(half3 color, half lit)
-{
-    if (_VolumeReceive < 0.5h) return color;
-    half shade = 1.0h - saturate(lit);
-    color *= lerp(1.0h + (half3)_GalaxyVolumeC.rgb, (1.0h + (half3)_GalaxyVolumeB.rgb) * (1.0h - (half)_GalaxyVolumeA.y), shade);
-    half luma = dot(color, half3(0.2126h, 0.7152h, 0.0722h));
-    color = lerp(luma.xxx, color, 1.0h + (half)_GalaxyVolumeA.z);
-    return max(color * (1.0h + (half)_GalaxyVolumeA.w), 0.0h);
-}
+half3 GalaxyVolumeAdjust(half3 color, half lit) { return _VolumeReceive > 0.5h ? GalaxyVolumeApply(color, lit) : color; }
 half GalaxyVolumeRim() { return _VolumeReceive > 0.5h ? max(1.0h + (half)_GalaxyVolumeA.x, 0.0h) : 1.0h; }
 half3 GalaxyVolumeRimTint() { return _VolumeReceive > 0.5h ? max(1.0h + (half3)_GalaxyVolumeD.rgb, 0.0h) : half3(1, 1, 1); }
 half GalaxyVolumeNight() { return _VolumeReceive > 0.5h ? (half)_GalaxyVolumeC.w : 0.0h; }
@@ -531,10 +513,17 @@ half GalaxyAudioLevel()
     return _AudioBand < 0.5h ? _GalaxyAudio.x : (_AudioBand < 1.5h ? _GalaxyAudio.y : (_AudioBand < 2.5h ? _GalaxyAudio.z : _GalaxyAudio.w));
 }
 
-bool GalaxyHasLocalLight() { return dot(_GalaxyLocalLightDir.xyz, _GalaxyLocalLightDir.xyz) > 1e-4; }
-/// キャラ専用の固定ライトの向き(キャラ 1 体だけのライトがあればそちら。0 なら未設定)
-float3 GalaxyToonLightDir() { return GalaxyHasLocalLight() ? _GalaxyLocalLightDir.xyz : _AdvToonLightDir.xyz; }
-half3 GalaxyToonLightColor() { return GalaxyHasLocalLight() ? _GalaxyLocalLightColor.rgb : _AdvToonLightColor.rgb; }
+/// キャラ専用の固定ライトで照らすか(主光源の設定が「キャラ専用ライト」で、ライトが置いてあるとき)
+bool GalaxyUsesToonLight() { return _LightSource < 0.5h && dot(GalaxyToonLightDir(), GalaxyToonLightDir()) > 1e-4; }
+/// 主光源の向き(面から光へ)。本体・瞳・輪郭線で同じ光を使う
+half3 GalaxyKeyLightDir() { return GalaxyUsesToonLight() ? (half3)normalize(GalaxyToonLightDir()) : (half3)_MainLightPosition.xyz; }
+/// 主光源の色。「焼いた光+影だけ」は 0(メインライトの光は足さず、落ちる影だけ使う。焼き込んだ背景用)
+half3 GalaxyKeyLightColor()
+{
+    if (GalaxyUsesToonLight()) return GalaxyToonLightColor();
+    if (GalaxyLightLayerOff(_MainLightLayerMask)) return 0;
+    return _LightSource > 1.5h ? 0.0h : _MainLightColor.rgb;
+}
 
 // 髪の影: GalaxyHairShadowFeature が「法線プリパスあり」のカメラで 1 にする(URP の深度・法線テクスチャを読む)
 float _GalaxyHairShadowOn;
@@ -615,7 +604,8 @@ half3 GalaxyTexLineKeep(half3 albedo, float2 uv, float3 positionWS)
 float GalaxyRampRowV(float2 uv)
 {
     half rows = max(1.0h, round(_ShadowRampRows));
-    half row = _RampIdOn > 0.5h ? round(SAMPLE_TEXTURE2D(_RampIdMap, sampler_point_clamp, uv).r * (rows - 1.0h)) : min(round(_ShadowRampRow), rows - 1.0h);
+    half row = min(round(_ShadowRampRow), rows - 1.0h);
+    UNITY_BRANCH if (_RampIdOn > 0.5h) row = round(SAMPLE_TEXTURE2D(_RampIdMap, sampler_point_clamp, uv).r * (rows - 1.0h));
     return 1.0 - (row + 0.5) / rows; // テクスチャの v=1 が画像のいちばん上
 }
 
@@ -635,11 +625,11 @@ float4 _GalaxyBangForward; // xyz=顔の正面
 float4 _GalaxyBangRange;   // x=透け始める高さ y=いちばん透ける高さ(基準点から上へ m) z=左右の幅の半分 w=顔より前に出ている量のしきい値
 float4 _GalaxyBangRegion;  // x=前髪の付け根(生え際)の高さ
 
-/// 前髪の範囲(顔の前・左右の幅の内側・生え際より下)なら region=1。fade は 0=透けない 1=いちばん透ける
+/// 前髪の範囲(顔の前・左右の幅の内側・生え際より下)なら region=true。fade は 0=透けない 1=いちばん透ける
 /// キャラごとの値(_BangCenter 等、MaterialPropertyBlock 経由)があれば優先し、無ければ従来のグローバル変数を参照する
-half GalaxyBangFade(float3 positionWS, out half region)
+half GalaxyBangFade(float3 positionWS, out bool region)
 {
-    region = 0;
+    region = false;
     if (_BangFadeMode < 0.5h) return 0;
     bool useLocal = _BangCenter.w > 0.5;
     float4 center = useLocal ? _BangCenter : _GalaxyBangCenter;
@@ -655,28 +645,29 @@ half GalaxyBangFade(float3 positionWS, out half region)
     // 前髪の毛先基準から下へ 4～8 cm で透過を弱め、胸元の長い毛束は不透明側だけで描く。
     float bottom = range.y - 0.08;
     half lowerFade = smoothstep(bottom, bottom + 0.04, h);
-    region = (f > range.w && side < range.z && h < reg.x && h > bottom) ? 1.0h : 0.0h;
+    region = f > range.w && side < range.z && h < reg.x && h > bottom; // half の 1/0 で持つと、スマホ向けのコンパイラーが内部エラーになる
+    if (!region) return 0;
     half t = smoothstep(0.0, 1.0, saturate((range.x - h) / max(range.x - range.y, 1e-4)));
     half sideFade = saturate((range.z - side) / 0.03); // 横へいくほど透けない(横髪との境目もなめらかに)
-    return t * sideFade * lowerFade * region;
+    return t * sideFade * lowerFade;
 }
 
 /// 不透明側: 前髪の範囲は描かない(前髪側が描く)。全パス共通
 void GalaxyBangSolidClip(float3 positionWS)
 {
     if (_BangFadeMode < 0.5h || _BangFadeMode > 1.5h) return;
-    half region; GalaxyBangFade(positionWS, region);
-    if (region > 0.5h) clip(-1);
+    bool region; GalaxyBangFade(positionWS, region);
+    if (region) clip(-1);
 }
 
 /// 前方・輪郭線パス用: 不透明側は前髪を捨て、前髪側は前髪だけ残して毛先ほどアルファを下げる
 void GalaxyBangFadeAlpha(float3 positionWS, inout half alpha)
 {
     if (_BangFadeMode < 0.5h) return;
-    half region;
+    bool region;
     half fade = GalaxyBangFade(positionWS, region);
-    if (_BangFadeMode < 1.5h) { if (region > 0.5h) clip(-1); return; }
-    if (region < 0.5h) clip(-1);
+    if (_BangFadeMode < 1.5h) { if (region) clip(-1); return; }
+    if (!region) clip(-1);
     #if !defined(_ALPHATEST_ON)
         alpha = 1.0h; // 不透明の髪はテクスチャのアルファを透明度に使わない(アルファを発光マスクに使うモデルがある)
     #endif
@@ -741,13 +732,9 @@ float GalaxySoftTouchDepth(float3 positionWS, float3 n, float2 uv, out float3 ti
     return depth;
 }
 
-/// 触れるとへこむの見た目。x=近づくものの影(0〜1。面の前にあるものが、太さの 2 倍の距離から近づくほど濃い)、y=押した強さ(深さ ÷ いちばん深いへこみ)
-half2 GalaxySoftTouchFx(float3 positionWS, float3 normalWS, float2 uv)
+/// 近づくものの影(0〜1。面の前にあるものが、太さの 2 倍の距離から近づくほど濃い)。n は長さ 1
+half GalaxySoftTouchShadow(float3 positionWS, float3 n)
 {
-    if (_SoftTouch < 0.5h || _SoftContactCount < 0.5) return 0;
-    float3 n = normalize(normalWS);
-    float3 tilt;
-    float depth = GalaxySoftTouchDepth(positionWS, n, uv, tilt);
     half ao = 0;
     int count = min((int)_SoftContactCount, 32);
     [loop] for (int i = 0; i < count; i++)
@@ -766,8 +753,7 @@ half2 GalaxySoftTouchFx(float3 positionWS, float3 normalWS, float2 uv)
         ao = max(ao, (half)(near * near * facing * _SoftContactB[i].w));
     }
 
-    half pressure = (half)saturate(depth / max(_SoftDepth, 1e-4));
-    return half2(ao, pressure);
+    return ao;
 }
 
 /// ふくらむ: 法線の向きへ押し出す。量 × マスク(R) × 球の重み(中心で 1、半径で 0。丸さで形を変える)
@@ -807,8 +793,12 @@ float3 GalaxyLegPush(float3 positionWS)
     return GalaxyLegCapsulePush(positionWS, _GalaxyLegStart1, _GalaxyLegEnd1);
 }
 
-float3 GalaxySoftTouch(float3 positionWS, float3 normalWS, float2 uv)
+/// 触れるとへこむの位置・壁の法線・見た目を、へこみの計算 1 回で出す(接触が多いほど重いので、本体のパスで 3 回計算しない)。
+/// dentNormalWS=へこみの中心の方へ倒した法線 fx: x=近づくものの影 y=押した強さ(深さ ÷ いちばん深いへこみ)
+float3 GalaxySoftTouchSurface(float3 positionWS, float3 normalWS, float2 uv, out float3 dentNormalWS, out half2 fx)
 {
+    dentNormalWS = normalWS;
+    fx = 0;
     // ふくらむのは、触れるとへこむより先(へこみはふくらんだ面から測る)
     positionWS = GalaxyInflate(positionWS, normalWS, uv);
     positionWS = GalaxyLegPush(positionWS);
@@ -816,17 +806,17 @@ float3 GalaxySoftTouch(float3 positionWS, float3 normalWS, float2 uv)
     float3 n = normalize(normalWS);
     float3 tilt;
     float depth = GalaxySoftTouchDepth(positionWS, n, uv, tilt);
+    dentNormalWS = normalize(n + tilt * 0.8);
+    fx = half2(GalaxySoftTouchShadow(positionWS, n), saturate(depth / max(_SoftDepth, 1e-4)));
     return positionWS - n * depth;
 }
 
-/// へこみの壁の法線(Forward で使う)。へこみの中心の方へ倒す
-float3 GalaxySoftTouchNormal(float3 positionWS, float3 normalWS, float2 uv)
+/// 位置だけ(影・深度・輪郭線などのパス。使わない法線・見た目の計算はコンパイラが消す)
+float3 GalaxySoftTouch(float3 positionWS, float3 normalWS, float2 uv)
 {
-    if (_SoftTouch < 0.5h || _SoftContactCount < 0.5) return normalWS;
-    float3 n = normalize(normalWS);
-    float3 tilt;
-    GalaxySoftTouchDepth(positionWS, n, uv, tilt);
-    return normalize(n + tilt * 0.8);
+    float3 dentNormalWS;
+    half2 fx;
+    return GalaxySoftTouchSurface(positionWS, normalWS, uv, dentNormalWS, fx);
 }
 
 /// 濡れて縮む: 布が水を吸って張りを失い、ふくらみが減って体に沿う。頂点を法線の内側へ(濡れ量 × cm)
@@ -893,6 +883,29 @@ float3 GalaxyHairSwayPrev(float3 positionWS)
 half3 GalaxyRgbToHsv(half3 c) { return RgbToHsv(c); }
 half3 GalaxyHsvToRgb(half3 c) { return HsvToRgb(c); }
 
+/// ライトの色を整える: 環境光を足し、モノクロ化して、明るさの下限・上限で挟む(白飛び・真っ暗を防ぐ)。
+/// ambient は環境光(焼いた光があればそれ、無ければシーンの環境光)。主光源と一緒に挟むので、焼いたランプの光でも白飛びしない。
+/// 本体と輪郭線で同じ物を使う(強い色の光・暗い光で、線の色だけ本体とずれない)
+half3 GalaxyToonLightColor(half3 lightColor, half3 ambient)
+{
+    lightColor += ambient * _AmbientStrength;
+    lightColor = lerp(lightColor, Luminance(lightColor).xxx, _LightGray);
+    half m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
+    // 光の色の正規化: いちばん明るいチャンネルを 1(ビューアではライトの明るさ)にそろえ、色味だけ残す(暗い色のライトでも塗りが暗くならない)
+    lightColor = lerp(lightColor, lightColor / m * (_GalaxyLightLevel > 0.0h ? _GalaxyLightLevel : 1.0h), _LightNormalize);
+    // 明るさの上限をなめらかに: 1 を超えた分を 1 + x/(1+x) に寄せる(急に頭打ちにしない)
+    m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
+    if (_LightSoftLimit > 0.001h && m > 1.0h)
+    {
+        half over = m - 1.0h;
+        lightColor *= lerp(1.0h, (1.0h + over / (1.0h + over)) / m, _LightSoftLimit);
+    }
+    // 上限は色味を保って下げる(成分ごとに切ると、明るい光は赤・緑・青が同じ上限に張り付いて白になり、光の色が消える)
+    m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
+    lightColor *= min(1.0h, GALAXY_LIGHT_CEILING / m);
+    return max(lightColor, _LightFloor);
+}
+
 // アニメ塗りの影色: 地の色の色相を少しずらし、鮮やかにして、暗くする
 half3 GalaxyAnimeShadowColor(half3 c)
 {
@@ -934,23 +947,28 @@ float GalaxyValueNoise2(float2 p)
 half GalaxyDissolve(float2 uv, float3 positionOS)
 {
     #if defined(_DISSOLVE)
-        float noise = SAMPLE_TEXTURE2D(_DissolveNoise, sampler_linear_repeat, uv * _DissolveNoiseScale).r;
-        float procedural = GalaxyValueNoise2(uv * _DissolveNoiseScale * 8.0) * 0.6 + GalaxyValueNoise2(uv * _DissolveNoiseScale * 23.0) * 0.4;
-        // テクスチャが入っていればそれを使う(既定の白では使わない)。「ノイズの強さ」1.5 超えでテクスチャを使う古いマテリアルもそのまま
-        noise = lerp(procedural, noise, _DissolveNoiseTexOn > 0.5h || _DissolveNoiseAmount > 1.5h ? 1.0h : 0.0h);
-        float value;
-        if (_DissolveMode < 0.5h) value = noise;
-        else
+        half edgeGlow = 0;
+        UNITY_BRANCH if (_DissolveAmount > 0.0h) // 量 0 では何も消えず、光りもしない
         {
-            // 位置: 向きに沿って 0→1。ノイズで境目をギザギザにする
-            float3 fromOrigin = TransformObjectToWorld(positionOS) - (_DissolveWorld > 0.5h ? 0 : UNITY_MATRIX_M._m03_m13_m23);
-            float along = (dot(fromOrigin, normalize(_DissolveDirection.xyz)) - _DissolveStart) / max(_DissolveDirection.w, 1e-3);
-            value = saturate(along + (noise - 0.5) * _DissolveNoiseAmount);
+            float noise;
+            // テクスチャが入っていればそれを使う(既定の白では使わない)。「ノイズの強さ」1.5 超えでテクスチャを使う古いマテリアルもそのまま
+            UNITY_BRANCH if (_DissolveNoiseTexOn > 0.5h || _DissolveNoiseAmount > 1.5h) noise = SAMPLE_TEXTURE2D(_DissolveNoise, sampler_linear_repeat, uv * _DissolveNoiseScale).r;
+            else noise = GalaxyValueNoise2(uv * _DissolveNoiseScale * 8.0) * 0.6 + GalaxyValueNoise2(uv * _DissolveNoiseScale * 23.0) * 0.4;
+            float value;
+            if (_DissolveMode < 0.5h) value = noise;
+            else
+            {
+                // 位置: 向きに沿って 0→1。ノイズで境目をギザギザにする
+                float3 fromOrigin = TransformObjectToWorld(positionOS) - (_DissolveWorld > 0.5h ? 0 : UNITY_MATRIX_M._m03_m13_m23);
+                float along = (dot(fromOrigin, normalize(_DissolveDirection.xyz)) - _DissolveStart) / max(_DissolveDirection.w, 1e-3);
+                value = saturate(along + (noise - 0.5) * _DissolveNoiseAmount);
+            }
+            if (_DissolveInvert > 0.5h) value = 1.0 - value;                  // 逆: 先に消える所から先に現れる
+            float amount = _DissolveAmount * (1.0 + _DissolveEdgeWidth); // 量 1 で境目ごと消える
+            clip(value - amount + 1e-4);
+            edgeGlow = saturate(1.0 - (value - amount) / max(_DissolveEdgeWidth, 1e-4)) * step(0.001h, _DissolveAmount);
         }
-        if (_DissolveInvert > 0.5h) value = 1.0 - value;                  // 逆: 先に消える所から先に現れる
-        float amount = _DissolveAmount * (1.0 + _DissolveEdgeWidth); // 量 1 で境目ごと消える
-        clip(value - amount + 1e-4);
-        return saturate(1.0 - (value - amount) / max(_DissolveEdgeWidth, 1e-4)) * step(0.001h, _DissolveAmount);
+        return edgeGlow;
     #else
         return 0;
     #endif

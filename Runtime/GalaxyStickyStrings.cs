@@ -39,7 +39,8 @@ namespace GalaxyToon
 
         private sealed class Strand
         {
-            public float lateral, breakAt, phase, thickness, sagScale, skew; // 糸ごとのばらつき(平行に並んだ作り物っぽさを消す)
+            // 糸ごとのばらつき(平行に並んだ作り物っぽさを消す)。lateral・skew は spread、breakAt は breakLength の何倍か(使うときに掛けるので、途中で変えても効く)
+            public float lateral, breakAt, phase, thickness, sagScale, skew;
             public bool broken;
             public float brokenTime;
             public Vector3 breakA, breakB; // 切れた瞬間の両端の位置(縮む起点)
@@ -74,12 +75,12 @@ namespace GalaxyToon
                 float u = strandCount == 1 ? 0.5f : i / (float)(strandCount - 1);
                 strands.Add(new Strand
                 {
-                    lateral = (u - 0.5f) * spread + ((float)rnd.NextDouble() - 0.5f) * spread * 0.25f,
-                    breakAt = breakLength * (0.7f + 0.6f * (float)rnd.NextDouble()),
+                    lateral = u - 0.5f + ((float)rnd.NextDouble() - 0.5f) * 0.25f,
+                    breakAt = 0.7f + 0.6f * (float)rnd.NextDouble(),
                     phase = (float)rnd.NextDouble() * 10f,
                     thickness = 0.55f + 0.8f * (float)rnd.NextDouble(),
                     sagScale = 0.4f + 1.2f * (float)rnd.NextDouble(),
-                    skew = ((float)rnd.NextDouble() - 0.5f) * spread * 0.5f,
+                    skew = ((float)rnd.NextDouble() - 0.5f) * 0.5f,
                 });
             }
         }
@@ -123,11 +124,11 @@ namespace GalaxyToon
                 foreach (Strand s in strands)
                 {
                     // 唇は横に丸いので、外側の糸ほど端を少し内へ寄せる
-                    float edge = Mathf.Abs(s.lateral) / Mathf.Max(spread * 0.5f, 1e-5f);
-                    Vector3 ai = a + side * s.lateral, bi = b + side * (s.lateral * (1f - 0.15f * edge) + s.skew);
+                    float edge = Mathf.Abs(s.lateral) * 2f;
+                    Vector3 ai = a + side * (s.lateral * spread), bi = b + side * ((s.lateral * (1f - 0.15f * edge) + s.skew) * spread);
                     float length = Vector3.Distance(ai, bi);
 
-                    if (!s.broken && length > s.breakAt) { s.broken = true; s.brokenTime = 0f; s.breakA = ai; s.breakB = bi; }
+                    if (!s.broken && length > s.breakAt * breakLength) { s.broken = true; s.brokenTime = 0f; s.breakA = ai; s.breakB = bi; }
                     if (s.broken)
                     {
                         s.brokenTime += dt;

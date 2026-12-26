@@ -35,8 +35,9 @@
 | 影のぼかし | 影の境界のぼかし |
 | 毛先の縁の光 | 毛先の縁の光(HDR)。A が強さです |
 | 明るさの下限 / 上限 | `GalaxyShader/Toon` の同名の項目と同じです |
+| 主光源・環境光の強さ・追加ライトの強さ・ほかの物の影を受ける | `GalaxyShader/Toon` の同名の項目と同じです。体のマテリアルと同じ値にすると、体と毛の明るさがそろいます |
 
-ライトは `GalaxyShader/Toon` と同じく、`GalaxyToonLight` のキャラ専用ライト、なければシーンのメインライトを使います。
+ライトは `GalaxyShader/Toon` と同じく、`GalaxyToonLight` のキャラ専用ライト、なければシーンのメインライトを使います。キャラ専用の影・Volume・後ろからの光・Rendering Layers・Light Cookie も、体と同じように受けます。
 
 ## コンポーネントの項目(GalaxyToonFur)
 

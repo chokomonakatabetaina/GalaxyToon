@@ -338,6 +338,53 @@ namespace GalaxyToon.Tests
         }
 
         [UnityTest]
+        public IEnumerator Teleport_SwapKeepsTheNewClothes()
+        {
+            GameObject root = Keep(new GameObject("Character"));
+            Material oldM = Toon(), newM = Toon();
+            Renderer oldR = Sphere("Old", oldM).GetComponent<Renderer>(), newR = Sphere("New", newM).GetComponent<Renderer>();
+            oldR.transform.SetParent(root.transform, false);
+            newR.transform.SetParent(root.transform, false);
+            newR.enabled = false;
+            var tp = root.AddComponent<GalaxyTeleport>();
+            tp.kind = GalaxyTeleport.Kind.Swap;
+            tp.duration = 0.2f;
+            tp.incoming = new[] { newR }; // outgoing は空 = 子の全部
+            tp.Play();
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsFalse(tp.IsPlaying);
+            Assert.IsTrue(newR.enabled, "新しい服は残る");
+            Assert.AreEqual(newM, newR.sharedMaterial, "新しい服のマテリアルが戻る");
+            Assert.IsFalse(oldR.enabled, "古い服は消える");
+            Assert.AreEqual(oldM, oldR.sharedMaterial);
+        }
+
+        [UnityTest]
+        public IEnumerator Teleport_StopsTheSparksWhenInterrupted()
+        {
+            GameObject body = Sphere("Body", Toon());
+            var tp = body.AddComponent<GalaxyTeleport>();
+            tp.duration = 10f;
+            tp.particleMaterial = Keep(new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")));
+            tp.Play();
+            yield return null;
+            tp.Play();
+            yield return null;
+            Assert.AreEqual(1, Emitting(), "再生し直したら、前の粒は止まる");
+            tp.enabled = false;
+            Assert.AreEqual(0, Emitting(), "止めたら粒も止まる");
+            yield return new WaitForSeconds(1.7f);
+            Assert.IsNull(GameObject.Find("Teleport Sparks"), "残りの粒が消えたら片付ける");
+
+            int Emitting()
+            {
+                int n = 0;
+                foreach (var ps in Resources.FindObjectsOfTypeAll<ParticleSystem>()) if (ps.name == "Teleport Sparks" && ps.emission.enabled) n++;
+                return n;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Fur_DrawsTheShells()
         {
             GameObject body = Sphere("Body", Toon());
@@ -572,11 +619,10 @@ namespace GalaxyToon.Tests
             return smr;
         }
 
-        [UnityTest]
-        public IEnumerator SeeThroughBangs_SplitsTheBangsAndFollowsTheHead()
+        private GameObject CharacterWithHead(out Transform head)
         {
             var root = Keep(new GameObject("Character"));
-            var head = new GameObject("Head").transform;
+            head = new GameObject("Head").transform;
             head.SetParent(root.transform, false);
             head.localPosition = new Vector3(0f, 1.5f, 0f);
             for (int s = -1; s <= 1; s += 2) // 独自の目のボーン(Humanoid の目が無いとき、名前で探す)
@@ -587,6 +633,32 @@ namespace GalaxyToon.Tests
             }
             var brow = new GameObject("EyeBrow").transform; // 眉は目に数えない
             brow.SetParent(head, false);
+            return root;
+        }
+
+        private Material Hair(string name, Color color)
+        {
+            Material m = Toon(); m.name = name; m.SetColor("_BaseColor", color);
+            return m;
+        }
+
+        private static int CountBangs<T>(string suffix) where T : Object
+        {
+            int n = 0;
+            foreach (T o in Resources.FindObjectsOfTypeAll<T>()) if (o.name.EndsWith(suffix)) n++;
+            return n;
+        }
+
+        private static SkinnedMeshRenderer TipsOf(Renderer r)
+        {
+            Transform t = r.transform.Find(r.name + " (Bangs Tips)");
+            return t != null ? t.GetComponent<SkinnedMeshRenderer>() : null;
+        }
+
+        [UnityTest]
+        public IEnumerator SeeThroughBangs_SplitsTheBangsAndFollowsTheHead()
+        {
+            GameObject root = CharacterWithHead(out Transform head);
             Material hair = Toon(); hair.name = "Hair_Mat";
             SkinnedMeshRenderer front = HairRenderer(root.transform, head, new[] { hair, hair }, true);
             SkinnedMeshRenderer back = HairRenderer(root.transform, head, new[] { hair }, false); // 前髪の範囲に何も無い髪
@@ -617,6 +689,397 @@ namespace GalaxyToon.Tests
             Object.Destroy(bangs);
             yield return null;
             Assert.IsTrue(copy == null, "外したらコピーも消す");
+            CollectionAssert.AreEqual(new[] { hair, hair }, front.sharedMaterials, "外したら元の髪のマテリアルに戻す");
+        }
+
+        [UnityTest]
+        public IEnumerator SeeThroughBangs_FollowsASwappedHairMaterial()
+        {
+            GameObject root = CharacterWithHead(out Transform head);
+            Material brown = Hair("Hair_Brown", Color.gray), blue = Hair("Hair_Blue", Color.blue), flash = Toon();
+            flash.name = "Flash";
+            SkinnedMeshRenderer front = HairRenderer(root.transform, head, new[] { brown }, true);
+            root.AddComponent<GalaxyToonSeeThroughBangs>();
+            for (int i = 0; i < 3; i++) yield return null;
+
+            front.sharedMaterials = new[] { blue };
+            yield return new WaitForSecondsRealtime(0.7f);
+            Assert.AreEqual("Hair_Blue (Bangs Solid)", front.sharedMaterial.name, "新しいマテリアルも、前髪を分けて描く");
+            Assert.AreEqual(1f, front.sharedMaterial.GetFloat("_BangFadeMode"));
+            SkinnedMeshRenderer tips = TipsOf(front);
+            Assert.IsTrue(tips.enabled);
+            foreach (Material m in tips.sharedMaterials) Assert.AreEqual(Color.blue, m.GetColor("_BaseColor"), "透ける側も新しい色");
+
+            // 髪でないマテリアルへ一瞬だけ替える演出(点滅など): 前髪側は隠すだけで、戻ったらそのまま使う
+            Material[] before = front.sharedMaterials;
+            front.sharedMaterials = new[] { flash };
+            yield return null;
+            Assert.IsFalse(tips.enabled, "髪でない間は前髪側を重ねない");
+            yield return new WaitForSecondsRealtime(0.7f);
+            front.sharedMaterials = before;
+            yield return null;
+            Assert.IsTrue(tips != null && tips.enabled, "戻ったら同じ前髪側をすぐ使う");
+
+            // 同じマテリアルを行き来しても、不透明側は増えない
+            for (int i = 0; i < 4; i++)
+            {
+                front.sharedMaterials = new[] { i % 2 == 0 ? brown : blue };
+                yield return new WaitForSecondsRealtime(0.6f);
+                StringAssert.EndsWith(" (Bangs Solid)", front.sharedMaterial.name);
+            }
+            Assert.AreEqual(2, CountBangs<Material>(" (Bangs Solid)"));
+        }
+
+        [UnityTest]
+        public IEnumerator SeeThroughBangs_RebuildingDoesNotLeak()
+        {
+            GameObject root = CharacterWithHead(out Transform head);
+            Material hair = Hair("Hair_Mat", Color.gray);
+            SkinnedMeshRenderer front = HairRenderer(root.transform, head, new[] { hair }, true);
+            HairRenderer(root.transform, head, new[] { hair }, false).name = "Back Hair"; // 前髪の無い髪
+            var bangs = root.AddComponent<GalaxyToonSeeThroughBangs>();
+            for (int i = 0; i < 3; i++) yield return null;
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.AreEqual(1, CountBangs<Material>(" (Bangs Solid)"), $"作り直し {i} 回");
+                Assert.AreEqual(1, CountBangs<Material>(" (Bangs Tips)"), $"作り直し {i} 回");
+                Assert.AreEqual(1, CountBangs<Material>(" (Depth)"), $"作り直し {i} 回");
+                Assert.AreEqual(1, CountBangs<Mesh>(" (Bangs)"), $"作り直し {i} 回");
+                front.sharedMaterials = new[] { hair }; // 髪を組み直して、元のマテリアルを付け直したとき
+                bangs.MarkHairChanged(front);
+                yield return new WaitForSecondsRealtime(0.6f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SeeThroughBangs_SurvivesATeleportSwap()
+        {
+            GameObject root = CharacterWithHead(out Transform head);
+            SkinnedMeshRenderer front = HairRenderer(root.transform, head, new[] { Hair("Hair_Mat", Color.gray) }, true);
+            root.AddComponent<GalaxyToonSeeThroughBangs>();
+            for (int i = 0; i < 3; i++) yield return null;
+            Material solid = front.sharedMaterial;
+            SkinnedMeshRenderer tips = TipsOf(front);
+            Material[] tipMats = tips.sharedMaterials;
+
+            var tp = root.AddComponent<GalaxyTeleport>();
+            tp.kind = GalaxyTeleport.Kind.Swap;
+            tp.duration = 1.2f; // 髪が替わったかを確かめる間隔(0.5 秒)をまたぐ
+            tp.incoming = new Renderer[] { front };
+            tp.Play();
+            yield return new WaitForSeconds(0.8f);
+            Assert.IsTrue(tp.IsPlaying);
+            Assert.IsTrue(tips != null, "演出の差し替えを、髪の交換と取り違えない");
+            Assert.AreEqual(1f, tips.sharedMaterial.GetFloat("_DissolveInvert"), "前髪も、髪と一緒に現れる");
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsFalse(tp.IsPlaying);
+            Assert.AreEqual(solid, front.sharedMaterial);
+            CollectionAssert.AreEqual(tipMats, tips.sharedMaterials);
+            Assert.IsTrue(front.enabled && tips.enabled);
+        }
+
+        // ================================================================ 着替え・差し替え・途中で止めたとき
+
+        private static T Private<T>(object o, string field) => (T)o.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).GetValue(o);
+
+        [UnityTest]
+        public IEnumerator Light_StaysPerCharacterWhenTheTargetIsDestroyed()
+        {
+            GameObject character = Sphere("Character", Toon());
+            var light = Keep(new GameObject("Light")).AddComponent<GalaxyToonLight>();
+            light.target = character;
+            yield return null;
+            Object.Destroy(character);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(Vector4.zero, Shader.GetGlobalVector("_AdvToonLightDir"), "消えたキャラ専用の光が、全キャラの光にならない");
+            light.enabled = false;
+            light.enabled = true;
+            yield return null;
+            Assert.AreEqual(Vector4.zero, Shader.GetGlobalVector("_AdvToonLightDir"), "オフ・オンしても同じ");
+            light.target = null;
+            yield return null;
+            Assert.AreNotEqual(Vector4.zero, Shader.GetGlobalVector("_AdvToonLightDir"), "自分で空にしたら、全キャラ用に戻る");
+            light.target = character = Sphere("Next", Toon());
+            yield return null;
+            Assert.AreNotEqual(Vector4.zero, Block(character.GetComponent<Renderer>()).GetVector("_GalaxyLocalLightDir"), "別のキャラを入れたら、その光になる");
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator Light_StaysOffWhenEditedWhileDisabled()
+        {
+            var light = Keep(new GameObject("Light")).AddComponent<GalaxyToonLight>();
+            light.enabled = false;
+            yield return null;
+            var so = new UnityEditor.SerializedObject(light);
+            so.FindProperty("intensity").floatValue = 0.5f;
+            so.ApplyModifiedProperties(); // OnValidate が呼ばれる
+            Assert.AreEqual(Vector4.zero, Shader.GetGlobalVector("_AdvToonLightDir"));
+        }
+#endif
+
+        [UnityTest]
+        public IEnumerator SceneLook_CanBeReplacedAndRestoresTheScene()
+        {
+            GalaxyToonSceneLook Look(Color ambient, float fade)
+            {
+                var go = Keep(new GameObject("Look"));
+                go.SetActive(false);
+                var look = go.AddComponent<GalaxyToonSceneLook>();
+                look.ambientLight = ambient; look.shadeFade = fade;
+                go.SetActive(true);
+                return look;
+            }
+            Color before = RenderSettings.ambientLight;
+            var beforeMode = RenderSettings.ambientMode;
+            GalaxyToonSceneLook first = Look(Color.red, 0.2f), second = Look(Color.green, 0.7f);
+            yield return null;
+            Object.Destroy(first.gameObject); // 新しい物を入れてから、古い物を消す
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0.7f, Shader.GetGlobalFloat("_GalaxyShadeFade"), 1e-4f, "新しい方が残る");
+            Assert.AreEqual(Color.green, RenderSettings.ambientLight);
+            GalaxyToonSceneLook third = Look(Color.blue, 0.4f);
+            third.enabled = false;
+            Assert.AreEqual(Color.green, RenderSettings.ambientLight, "後から入れた物を外すと、前の物に戻る");
+            second.enabled = false;
+            Assert.AreEqual(before, RenderSettings.ambientLight, "全部外すと、元のシーンに戻る");
+            Assert.AreEqual(beforeMode, RenderSettings.ambientMode);
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_GalaxyShadeFade"));
+        }
+
+        [UnityTest]
+        public IEnumerator RainSplashes_UseTheRealSizeOfScaledSkins()
+        {
+            GameObject root = Keep(new GameObject("Character"));
+            Material m = Toon(("_RainSplash", 1f), ("_RainReceive", 1f));
+            SkinnedMeshRenderer skin = SkinnedSphere(m);
+            var weights = new BoneWeight[skin.sharedMesh.vertexCount];
+            for (int i = 0; i < weights.Length; i++) weights[i].weight0 = 1f;
+            skin.sharedMesh.boneWeights = weights;
+            skin.sharedMesh.bindposes = new[] { Matrix4x4.identity };
+            skin.bones = new[] { root.transform };
+            skin.transform.SetParent(root.transform, false);
+            skin.transform.localScale = Vector3.one * 100f; // FBX によくある 100 倍(見た目の大きさはボーンで決まる)
+            var fx = root.AddComponent<GalaxyToonEffects>();
+            fx.rainSplashMaterial = m; fx.rain = 1f;
+            var rain = root.AddComponent<GalaxyRainSurfaceSplashes>();
+            yield return null;
+            var surfaces = Private<IList>(rain, "surfaces");
+            Assert.AreEqual(1, surfaces.Count);
+            Assert.AreEqual(Mathf.PI * 0.25f, Private<float>(surfaces[0], "projectedArea"), 0.05f, "半径 0.5m の球を上から見た面積");
+        }
+
+        [UnityTest]
+        public IEnumerator Tears_SearchOnceWithoutEyeBones()
+        {
+            int warnings = 0;
+            void Count(string text, string stack, LogType type) { if (text.StartsWith("[Tears]")) warnings++; }
+            Application.logMessageReceived += Count;
+            var tears = Keep(new GameObject("Tears", typeof(MeshFilter), typeof(MeshRenderer))).AddComponent<GalaxyTears>();
+            tears.face = SkinnedSphere(Toon());
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreEqual(1, warnings, "毎フレーム探し直さない");
+            tears.source = GalaxyTears.Source.OuterCorner;
+            yield return null;
+            yield return null;
+            Application.logMessageReceived -= Count;
+            Assert.AreEqual(2, warnings, "出る所を変えたら、もう一度だけ探す");
+        }
+
+        [UnityTest]
+        public IEnumerator Tears_FollowASwappedFace()
+        {
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            SkinnedMeshRenderer small = SkinnedSphere(Toon()), big = SkinnedSphere(Toon());
+            small.sharedMesh = Keep(Object.Instantiate(cube.GetComponent<MeshFilter>().sharedMesh)); // 頂点が少ない顔
+            Object.Destroy(cube);
+            var tears = Keep(new GameObject("Tears", typeof(MeshFilter), typeof(MeshRenderer))).AddComponent<GalaxyTears>();
+            tears.poolTime = 10f;
+            tears.face = big;
+            tears.startVertices = new[] { 300 };
+            tears.Cry();
+            Assert.IsTrue(tears.HasLiquid);
+            tears.face = small; // 番号が合わない顔へ
+            yield return null;
+            Assert.IsFalse(tears.HasLiquid, "前の顔の涙は残さない");
+            tears.Cry();
+            Assert.IsFalse(tears.HasLiquid, "この顔に無い番号からは流さない");
+            tears.face = big;
+            tears.Cry();
+            yield return null;
+            Assert.IsTrue(tears.HasLiquid);
+            big.sharedMesh = Keep(Object.Instantiate(big.sharedMesh));
+            yield return null;
+            Assert.IsTrue(tears.HasLiquid, "頂点の並びが同じなら、流れたまま");
+        }
+
+        [UnityTest]
+        public IEnumerator TongueDrip_FollowsASwappedFace()
+        {
+            var go = Keep(new GameObject("Mouth", typeof(MeshFilter), typeof(MeshRenderer)));
+            var tears = go.AddComponent<GalaxyTears>();
+            tears.face = SkinnedSphere(Toon());
+            tears.startVertices = new[] { 0 };
+            go.AddComponent<GalaxyTongueDrip>();
+            yield return null;
+            SkinnedMeshRenderer next = SkinnedSphere(Toon(), "TongueOut");
+            Object.Destroy(tears.face.gameObject);
+            yield return null; // 顔が無い間もエラーにならない
+            tears.face = next;
+            next.SetBlendShapeWeight(0, 100f);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(tears.HasLiquid);
+        }
+
+        [UnityTest]
+        public IEnumerator Effects_FollowTheOverrideSwitch()
+        {
+            GameObject body = Sphere("Body", Toon());
+            var fx = body.AddComponent<GalaxyToonEffects>();
+            fx.wet = 0.5f; fx.overrideMaterials = true;
+            yield return null;
+            Assert.IsTrue(Block(body.GetComponent<Renderer>()).HasFloat("_SweatAmount"), "ON は 0 も書く");
+            fx.overrideMaterials = false;
+            yield return null;
+            yield return null;
+            Assert.IsFalse(Block(body.GetComponent<Renderer>()).HasFloat("_SweatAmount"), "OFF は 0 の量を書かない");
+            Assert.AreEqual(0.5f, Block(body.GetComponent<Renderer>()).GetFloat("_WetAmount"), 1e-4f);
+        }
+
+        [UnityTest]
+        public IEnumerator EffectsSwayAndFace_ReachPartsAddedLater()
+        {
+            GameObject root = CharacterWithHead(out Transform _);
+            Material m = Toon(("_HairSway", 1f), ("_FaceShading", 1f));
+            GameObject old = Sphere("Old", m);
+            old.transform.SetParent(root.transform, false);
+            var fx = root.AddComponent<GalaxyToonEffects>();
+            var sway = root.AddComponent<GalaxyToonHairSway>();
+            var face = root.AddComponent<GalaxyToonFace>();
+            fx.wet = 0.5f;
+            yield return null;
+            yield return null;
+            Assert.IsTrue(Block(old.GetComponent<Renderer>()).HasVector("_FaceForward"));
+            Assert.AreEqual(0, face.faceRenderers.Count, "自動で見つけた顔を、シーンに保存する欄へ書かない");
+            face.faceRenderers.Add(old.GetComponent<Renderer>()); // 前の版で保存されたシーンには、自動で見つけた顔が入っている
+            Object.Destroy(old);
+            GameObject added = Sphere("New", m);
+            added.transform.SetParent(root.transform, false);
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return null;
+            MaterialPropertyBlock b = Block(added.GetComponent<Renderer>());
+            Assert.AreEqual(0.5f, b.GetFloat("_WetAmount"), 1e-4f, "濡れ");
+            Assert.IsTrue(b.HasVector("_HairSwayOffset"), "髪の揺れ");
+            Assert.IsTrue(b.HasVector("_FaceForward"), "顔の向き");
+
+            root.transform.position += Vector3.right * 0.3f;
+            yield return null;
+            yield return null;
+            Assert.Greater(((Vector3)Block(added.GetComponent<Renderer>()).GetVector("_HairSwayOffset")).magnitude, 0f);
+            sway.enabled = false;
+            Assert.AreEqual(Vector4.zero, Block(added.GetComponent<Renderer>()).GetVector("_HairSwayOffset"), "揺れをオフにすると、髪は元の位置");
+        }
+
+        [UnityTest]
+        public IEnumerator Fur_SurvivesAWarpAndTakesTheCharacterLight()
+        {
+            GameObject body = Sphere("Body", Toon());
+            var fur = body.AddComponent<GalaxyToonFur>();
+            fur.furMaterial = Keep(new Material(Shader.Find("GalaxyShader/ToonFur")));
+            fur.shells = 2;
+            var light = Keep(new GameObject("Light")).AddComponent<GalaxyToonLight>();
+            light.transform.rotation = Quaternion.LookRotation(Vector3.left);
+            light.target = body;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1f, Private<MaterialPropertyBlock[]>(fur, "blocks")[0].GetVector("_GalaxyLocalLightDir").x, 1e-4f, "体と同じ光");
+            body.transform.position += Vector3.right * 100f;
+            for (int i = 0; i < 5; i++)
+            {
+                yield return null;
+                Assert.LessOrEqual(Private<Vector3>(fur, "force").magnitude, 3f, "ワープしても毛が伸びない");
+            }
+            light.enabled = false;
+            yield return null;
+            Assert.AreEqual(Vector4.zero, Private<MaterialPropertyBlock[]>(fur, "blocks")[0].GetVector("_GalaxyLocalLightDir"));
+        }
+
+        [UnityTest]
+        public IEnumerator Teleport_PutsBackNonToonPartsWhenInterrupted()
+        {
+            GameObject root = Keep(new GameObject("Character"));
+            Material plain = Keep(new Material(Shader.Find("Hidden/Internal-Colored")));
+            Renderer shown = Sphere("Shown", plain).GetComponent<Renderer>(), hidden = Sphere("Hidden", plain).GetComponent<Renderer>();
+            shown.transform.SetParent(root.transform, false);
+            hidden.transform.SetParent(root.transform, false);
+            hidden.enabled = false; // 始める前から隠してある
+            var tp = root.AddComponent<GalaxyTeleport>();
+            tp.duration = 0.3f;
+            tp.kind = GalaxyTeleport.Kind.Vanish;
+            tp.Play();
+            yield return null;
+            Assert.IsFalse(hidden.enabled, "隠してある部品を、演出の間に出さない");
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsTrue(tp.IsPlaying);
+            Assert.IsFalse(shown.enabled);
+            tp.enabled = false;
+            Assert.IsTrue(shown.enabled, "消える途中で止めたら、元の表示に戻す");
+            Assert.IsFalse(hidden.enabled);
+            tp.enabled = true;
+            tp.Play();
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsFalse(tp.IsPlaying);
+            Assert.IsFalse(shown.enabled, "最後まで消えたら、隠れたまま");
+            tp.kind = GalaxyTeleport.Kind.Appear;
+            tp.incoming = new[] { shown };
+            tp.Play();
+            yield return null;
+            tp.enabled = false;
+            Assert.IsTrue(shown.enabled, "現れる途中で止めたら、現れた状態");
+        }
+
+        [UnityTest]
+        public IEnumerator StickyStrings_FollowTheSliders()
+        {
+            Transform a = Keep(new GameObject("A")).transform, b = Keep(new GameObject("B")).transform;
+            b.position = Vector3.down * 0.01f;
+            var strings = Keep(new GameObject("Strings", typeof(MeshFilter), typeof(MeshRenderer))).AddComponent<GalaxyStickyStrings>();
+            strings.anchorA = a; strings.anchorB = b;
+            strings.retractTime = 0.01f;
+            yield return null;
+            Mesh mesh = strings.GetComponent<MeshFilter>().sharedMesh;
+            float width = mesh.bounds.size.x;
+            strings.spread *= 5f;
+            yield return null;
+            yield return null;
+            Assert.Greater(mesh.bounds.size.x, width * 2f, "横の幅");
+            strings.breakLength = 0.001f;
+            strings.reformDistance = 0f;
+            yield return new WaitForSeconds(0.1f);
+            Assert.AreEqual(0, mesh.vertexCount, "切れる長さを短くすると切れる");
+        }
+
+        [UnityTest]
+        public IEnumerator SeeThroughBangs_SwayWithTheHairInAnyOrder([Values(false, true)] bool bangsFirst)
+        {
+            GameObject root = CharacterWithHead(out Transform head);
+            Material m = Toon(("_HairSway", 1f)); m.name = "Hair";
+            SkinnedMeshRenderer hair = HairRenderer(root.transform, head, new[] { m }, true);
+            if (bangsFirst) root.AddComponent<GalaxyToonSeeThroughBangs>();
+            root.AddComponent<GalaxyToonHairSway>();
+            if (!bangsFirst) root.AddComponent<GalaxyToonSeeThroughBangs>();
+            for (int i = 0; i < 4; i++) yield return null;
+            SkinnedMeshRenderer tips = TipsOf(hair);
+            Assert.IsNotNull(tips);
+            for (int i = 0; i < 5; i++)
+            {
+                root.transform.position += Vector3.right * 0.03f;
+                yield return null;
+                Assert.AreEqual(Block(hair).GetVector("_HairSwayOffset"), Block(tips).GetVector("_HairSwayOffset"), "前髪と付け根が、同じフレームで揺れる");
+            }
         }
 
         // ================================================================ サンプルの部品・Volume

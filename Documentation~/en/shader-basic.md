@@ -27,6 +27,9 @@ Section **Basic (Color / Normal)**: base color and surface bumps.
 | Detail Normal Map | A second normal map with fine bumps layered on the first. Can be tiled finely |
 | Detail Normal Strength | How strongly the detail normal map applies (0–2) |
 | Detail Normal Emboss | Brightens and darkens the fine bumps of the detail normal map according to the light direction (0–2). Weave and grain stay visible away from the shadow border |
+| Bumps in the Shadow Border | 1 is the same as before. At 0, the shadow shape stays smooth and bumps show only in highlights, rim, and reflections. Lower it when the shadow border looks jagged |
+| Back Face Color | Gives surfaces seen from behind their own color (cape or skirt lining) when Render Face draws back faces. Alpha is strength; 0 is the same as the front |
+| Shade the Back Faces | Pushes surfaces seen from behind (inside of a skirt, inside of back hair) to the shadow side |
 | Occlusion (AO Map) | Darkness of crevices and overlaps. Darker areas fall into shadow more easily |
 | Occlusion Strength | How strongly the AO map applies |
 | Crevice AO | Uses the camera depth texture to darken the inside of crevices and overlaps. Follows the pose and camera (needs **Depth Texture** in the URP Asset) |
@@ -85,7 +88,8 @@ Which light illuminates the material and the brightness range.
 | Fill Light Color | Slightly brightens only the camera-facing part of the shadow side (keeps the light/shadow shape). A is the strength |
 
 - Cast shadows are always read from the scene main light's shadow map, regardless of the Main Light setting.
-- Additional lights are cut into lit / unlit at the Shadow 1 border, which gives a toon-like look.
+- Additional lights are cut into lit / unlit at the Shadow 1 border, which gives a toon-like look. Materials that use Specular or Smoothness also show highlights from additional lights.
+- URP **Rendering Layers** (choose which lights affect this character) and **Light Cookies** (light patterns such as sunlight through leaves or a window) are supported.
 
 ## Shadow
 

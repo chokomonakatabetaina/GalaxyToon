@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace GalaxyToon
 {
-    /// <summary>書き出したときの環境光と逆光をシーンに入れる。外すと元に戻す。</summary>
+    /// <summary>書き出したときの環境光と逆光をシーンに入れる。外すと元に戻す。いくつもあるときは、最後にオンにした物を使う。</summary>
     [ExecuteAlways]
     [AddComponentMenu("GalaxyToon/Galaxy Toon Scene Look")]
     public sealed class GalaxyToonSceneLook : MonoBehaviour
@@ -29,34 +30,37 @@ namespace GalaxyToon
         private static readonly int ShadeFadeId = Shader.PropertyToID("_GalaxyShadeFade");
         private static readonly int LightLevelId = Shader.PropertyToID("_GalaxyLightLevel");
         private static readonly int LightCeilingOffId = Shader.PropertyToID("_GalaxyLightCeilingOff");
-        private AmbientMode savedMode;
-        private Color savedLight;
-        private float savedIntensity;
-        private SphericalHarmonicsL2 savedProbe;
-        private bool saved;
-        private UnityEngine.Rendering.Universal.UniversalAdditionalCameraData cameraData;
-        private bool savedPost;
+        // 元の値は 1 組だけ持つ(それぞれが覚えると、入れ替えたときに、ほかの物が入れた値を「元の値」と取り違える)
+        private static readonly List<GalaxyToonSceneLook> active = new List<GalaxyToonSceneLook>();
+        private static AmbientMode savedMode;
+        private static Color savedLight;
+        private static float savedIntensity;
+        private static SphericalHarmonicsL2 savedProbe;
+        private static UnityEngine.Rendering.Universal.UniversalAdditionalCameraData cameraData;
+        private static bool savedPost;
 
         private void OnEnable()
         {
-            if (!saved)
-            {
-                savedMode = RenderSettings.ambientMode;
-                savedLight = RenderSettings.ambientLight;
-                savedIntensity = RenderSettings.ambientIntensity;
-                savedProbe = RenderSettings.ambientProbe;
-                saved = true;
-                var camera = Camera.main;
-                cameraData = camera != null ? camera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() : null;
-                if (cameraData != null) savedPost = cameraData.renderPostProcessing;
-            }
-
+            if (active.Count > 0) Restore();
+            Save();
+            active.Add(this);
             Apply();
         }
 
         private void OnValidate()
         {
-            if (isActiveAndEnabled) Apply();
+            if (active.Count > 0 && active[active.Count - 1] == this) Apply();
+        }
+
+        private static void Save()
+        {
+            savedMode = RenderSettings.ambientMode;
+            savedLight = RenderSettings.ambientLight;
+            savedIntensity = RenderSettings.ambientIntensity;
+            savedProbe = RenderSettings.ambientProbe;
+            var camera = Camera.main;
+            cameraData = camera != null ? camera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() : null;
+            if (cameraData != null) savedPost = cameraData.renderPostProcessing;
         }
 
         private void Apply()
@@ -82,16 +86,18 @@ namespace GalaxyToon
 
         private void OnDisable()
         {
-            if (saved)
-            {
-                RenderSettings.ambientMode = savedMode;
-                RenderSettings.ambientLight = savedLight;
-                RenderSettings.ambientIntensity = savedIntensity;
-                RenderSettings.ambientProbe = savedProbe;
-                if (cameraData != null) cameraData.renderPostProcessing = savedPost;
-                saved = false;
-            }
+            active.Remove(this);
+            Restore();
+            if (active.Count > 0) active[active.Count - 1].Apply();
+        }
 
+        private static void Restore()
+        {
+            RenderSettings.ambientMode = savedMode;
+            RenderSettings.ambientLight = savedLight;
+            RenderSettings.ambientIntensity = savedIntensity;
+            RenderSettings.ambientProbe = savedProbe;
+            if (cameraData != null) cameraData.renderPostProcessing = savedPost;
             Shader.SetGlobalColor(BackLightColorId, Color.clear);
             Shader.SetGlobalFloat(ShadeFadeId, 0f);
             Shader.SetGlobalFloat(LightLevelId, 0f);

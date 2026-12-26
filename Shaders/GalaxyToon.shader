@@ -35,6 +35,10 @@ Shader "GalaxyShader/Toon"
         [Normal] _Bump2Map("立体感 2枚目 (細かい凹凸)", 2D) = "bump" {}
         _Bump2Scale("立体感 2枚目の強さ", Range(0, 2)) = 1
         _Bump2Emboss("立体感 2枚目の浮き彫り (光の向きで細かい凹凸を明るく・暗く)", Range(0, 2)) = 0
+        _BumpShadeStrength("立体感を影の境目に出す強さ (0=影の形はなめらかなまま、凹凸はハイライト・リム・映り込みだけに出る)", Range(0, 1)) = 1
+        // ---- 裏面(両面を描くマテリアルの、マントの裏地・スカートの内側・髪の内側)
+        _BackFaceColor("裏面の色 (A=強さ。マント・スカートの裏地。両面を描くときだけ)", Color) = (0.5, 0.4, 0.5, 0)
+        _BackFaceShade("裏面を影にする (両面を描くときの、髪・スカートの内側)", Range(0, 1)) = 0
         // ---- 色調補正(_COLORADJUST)
         _HueShift("色相のずらし", Range(-0.5, 0.5)) = 0
         _Saturation("彩度", Range(0, 2)) = 1
@@ -213,7 +217,7 @@ Shader "GalaxyShader/Toon"
         _MatCapShadeMask("マットキャップを影の側では消す", Range(0, 1)) = 0
         [NoScaleOffset] _MatCap2Tex("マットキャップ 2枚目", 2D) = "black" {}
         [HDR] _MatCap2Color("マットキャップ 2枚目の色 (A=強さ)", Color) = (1, 1, 1, 1)
-        [Enum(Add, 0, Multiply, 1)] _MatCap2Blend("マットキャップ 2枚目の合成", Float) = 0
+        [Enum(Add, 0, Multiply, 1, Screen, 2, Replace, 3)] _MatCap2Blend("マットキャップ 2枚目の合成", Float) = 0
         [NoScaleOffset] _MatCap2Mask("マットキャップ 2枚目のマスク (R)", 2D) = "white" {}
         _MatCap2ShadowMask("マットキャップ 2枚目を影の側では消す", Range(0, 1)) = 0
         [HDR] _AnisoColor("異方性ハイライトの色 (A=強さ)", Color) = (1, 1, 1, 0)
@@ -230,6 +234,7 @@ Shader "GalaxyShader/Toon"
         _Aniso2Shift("天使の輪 2本目の位置ずらし", Range(-1, 1)) = 0.18
         _Aniso2Sharpness("天使の輪 2本目の細さ", Range(1, 200)) = 90
         [Enum(Anisotropic, 0, MatCap, 1, UV2Band, 2, HairMapR, 3, VertexRing, 4)] _RingMode("天使の輪の作り方 (異方性=髪の流れと光 / マットキャップ=見る向きで決まる輪 / UV2 の帯=メッシュの 2 番目の UV で帯を引く / 髪の陰影マップの R=異方性の輪を描いた範囲だけに出す / 頂点の輪=UV4 の x に持たせた範囲だけに出す)", Float) = 0
+        [HideInInspector] _HairLookRealism("髪の質感 (-1=未使用、0〜1=リアル寄り)", Float) = -1
         [ToggleUI] _HairMapOn("髪の陰影マップ (HM) を使う", Float) = 0
         [NoScaleOffset] _HairMap("髪の陰影マップ (HM。G=束の影: 暗いほど影 / R=天使の輪の範囲。リニアで読む)", 2D) = "gray" {}
         _HairMapNeutral("HM の中立点 (G がこの値で光のまま。上げると影が増える)", Range(0, 1)) = 0.4
@@ -260,6 +265,7 @@ Shader "GalaxyShader/Toon"
         _BackLightFocus("逆光ライトの指向性 (光が真後ろのときだけ)", Range(1, 20)) = 5
         _BackLightViewMix("逆光ライトの視線の影響", Range(0, 1)) = 1
         _BackLightAlbedoMix("逆光ライトにテクスチャ色を混ぜる", Range(0, 1)) = 0
+        [NoScaleOffset] _EdgeMask("縁の光のマスク (白=出る 黒=消す。R=リム・逆光 G=リムシェード B=虹色・ベルベット A=クリアコート)", 2D) = "white" {}
 
         // ---- ラメ・屈折
         [HDR] _GlitterTint("ラメの色 (A=強さ)", Color) = (1, 1, 1, 0)
@@ -448,6 +454,7 @@ Shader "GalaxyShader/Toon"
         _RustAmount("錆び", Range(0, 1)) = 0
         _RustColor("錆びの色 (A=濃さ)", Color) = (0.45, 0.2, 0.08, 1)
         _RustScale("錆びの細かさ (1m あたり)", Range(1, 100)) = 8
+        [ToggleUI] _FxNoiseUV("汚れ・錆び・染み込みの模様を UV に貼る (骨で動くキャラ用。体が動いても模様が流れない。細かさは UV 1 あたりになる)", Float) = 0
         _FxBump("粒・筋の盛り上がり", Range(0, 1)) = 0.3
 
         // ---- ディゾルブ(消える・現れる演出)
@@ -628,8 +635,11 @@ Shader "GalaxyShader/Toon"
             #pragma dynamic_branch_local_fragment _GLITTER
             #pragma dynamic_branch_local_fragment _REFRACTION
             #pragma dynamic_branch_local_fragment _NEAR_FADE
+            // この 3 つは multi_compile のまま(URP のビルドの仕分けは動的分岐を考えていないので、dynamic_branch にすると、このパスがビルドから丸ごと消える)
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING      // 映り込み(_GLOSSY)用
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _LIGHT_LAYERS                    // このキャラに当てないライト(Rendering Layers)
+            #pragma dynamic_branch_fragment _ _LIGHT_COOKIES                  // ライトの模様(木漏れ日・窓の形)
             #pragma multi_compile _ LIGHTMAP_ON                               // 焼いた光(背景)
             #pragma dynamic_branch_local_fragment _LAYER1
             #pragma dynamic_branch_local_fragment _LAYER2
@@ -653,6 +663,9 @@ Shader "GalaxyShader/Toon"
             #pragma vertex GalaxyToonOutlineVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonOutlineFrag
+            #pragma multi_compile_fragment _ _LIGHT_LAYERS
+            #pragma dynamic_branch_fragment _ _LIGHT_COOKIES
+            #define GALAXY_OUTLINE_PASS
             #pragma multi_compile_local _ _ALPHATEST_ON
             #pragma multi_compile_local _ _DISSOLVE
             #pragma dynamic_branch_local_fragment _NEAR_FADE

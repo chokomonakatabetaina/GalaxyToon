@@ -115,10 +115,10 @@ You can give the mesh vertex colors a meaning.
 
 | Property | Description |
 |---|---|
-| Starry Strength | Strength of screen-anchored stars and nebula, only inside the mask |
+| Starry Strength | Strength of screen-anchored stars and nebula, only inside the mask. When the camera turns, deeper stars drift more (they stay fixed at Parallax 0) |
 | Starry Mask | Only where R is white |
 | Star Color / Nebula Color | Star color and nebula color (A is the strength) |
-| Starry Scale / Parallax | Number of stars and how much they shift with the view angle |
+| Starry Scale / Parallax | Number of stars and how much they shift with the camera direction and view angle |
 
 ## Nose Line
 

@@ -37,8 +37,9 @@ The fur material's labels are shown in Japanese; the Japanese label is given in 
 | Shadow Blur (影のぼかし) | Blur of the shadow border |
 | Tip Rim Light (毛先の縁の光) | Rim light on the tips (HDR). Alpha is strength |
 | Min / Max Brightness (明るさの下限 / 上限) | Same as in `GalaxyShader/Toon` |
+| Main light, ambient strength, additional light strength, received shadows (主光源・環境光の強さ・追加ライトの強さ・ほかの物の影を受ける) | Same as the settings of the same name in `GalaxyShader/Toon`. Use the same values as the body material so body and fur match |
 
-Lighting is the same as `GalaxyShader/Toon`: the character light from `GalaxyToonLight`, or the scene's main light if none is placed.
+Lighting is the same as `GalaxyShader/Toon`: the character light from `GalaxyToonLight`, or the scene's main light if none is placed. Character shadows, the Volume, the back light, Rendering Layers, and Light Cookies also affect the fur the same way as the body.
 
 ## Component settings (GalaxyToonFur)
 

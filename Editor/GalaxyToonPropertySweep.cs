@@ -21,6 +21,7 @@ namespace GalaxyToon.Editor
         {
             "_StencilRef", "_StencilComp", "_StencilPass", "_StencilFail", "_StencilZFail", "_StencilReadMask", "_StencilWriteMask",
             "_BakedSteps",                                   // ライトマップを焼いた背景だけ
+            "_BackFaceColor", "_BackFaceShade",               // 裏の見える物(板・開いた形)が要る
             "_CastShadowAmount", "_ShadowTerminatorFade", "_FaceSdfIgnoreShadow", // 他の物が落とす影(シャドウマップ)が要る
             "_HairSway",                                     // GalaxyToonHairSway が毎フレーム入れる値と組み合わせて動く
             "_HairShadowCast", "_HairShadowReceive", "_HairShadowDistance", "_HairShadowBias", "_HairShadowSoftness", // GalaxyHairShadowFeature が要る
@@ -372,7 +373,7 @@ namespace GalaxyToon.Editor
                 foreach (string n in new[] { "_EmissionScroll", "_Emission2Scroll", "_Layer1Scroll", "_Layer2Scroll", "_Layer3Scroll" })
                     m.SetVector(n, new Vector4(0.37f, 0.21f, 0f, 13f));
                 // 明滅は、明滅の項目を確かめるときだけ入れる(ほかの項目で明滅の消えている時刻に当たると、何を変えても見た目が変わらない)
-                if (p.Contains("Blink") || p.Contains("Fade"))
+                if (p.Contains("Blink"))
                     foreach (string n in new[] { "_EmissionFlicker", "_Emission2Blink", "_Layer1Blink", "_Layer2Blink", "_Layer3Blink" })
                         m.SetFloat(n, 0.37f);
                 else

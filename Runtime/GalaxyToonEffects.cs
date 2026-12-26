@@ -57,12 +57,15 @@ namespace GalaxyToon
         private static readonly int LiquidColorId = Shader.PropertyToID("_LiquidColor");
         private const string FxKeyword = "_GALAXY_FX";
 
-        private readonly List<Renderer> targets = new List<Renderer>();
+        private List<Renderer> targets = new List<Renderer>();
+        private List<Renderer> scanned = new List<Renderer>();
+        private float nextScan;
         private MaterialPropertyBlock block;
         private Vector4 applied = new Vector4(-1f, -1f, -1f, -1f);
         private Color appliedColor;
         private Vector4 appliedExtra = new Vector4(-1f, -1f, -1f, -1f); // 雨・汚れ・傷・照れ
         private Vector2 appliedMore = new Vector2(-1f, -1f); // 照れ線・顔のかげり
+        private bool appliedOverride;
         private bool driving; // 今、マテリアルの値を上書き中か
 
         private bool ShouldDrive => overrideMaterials || wet > 0f || sweat > 0f || liquid > 0f || foam > 0f || rain > 0f || dirt > 0f || scratch > 0f || blush > 0f || blushLines > 0f || gloom > 0f;
@@ -72,12 +75,22 @@ namespace GalaxyToon
             if (Application.isPlaying && rainSplashMaterial != null && !GetComponent<GalaxyRainSurfaceSplashes>())
                 gameObject.AddComponent<GalaxyRainSurfaceSplashes>();
             block ??= new MaterialPropertyBlock();
-            targets.Clear();
-            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
-                foreach (Material m in r.sharedMaterials)
-                    if (m != null && (m.IsKeywordEnabled(FxKeyword) || m.HasProperty(BlushId))) { targets.Add(r); break; }
+            nextScan = 0f;
             applied = new Vector4(-1f, -1f, -1f, -1f);
             Apply();
+        }
+
+        /// <summary>対象の Renderer を探す(着替えで増えた服・髪にも効くよう、ときどき探し直す)。前と違えば全部へ書き直す。</summary>
+        private void FindTargets()
+        {
+            nextScan = Time.unscaledTime + 1f;
+            scanned.Clear();
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+                foreach (Material m in r.sharedMaterials)
+                    if (m != null && (m.IsKeywordEnabled(FxKeyword) || m.HasProperty(BlushId))) { scanned.Add(r); break; }
+            if (System.Linq.Enumerable.SequenceEqual(scanned, targets)) return;
+            (targets, scanned) = (scanned, targets);
+            applied = new Vector4(-1f, -1f, -1f, -1f);
         }
 
         private void OnDisable()
@@ -180,11 +193,13 @@ namespace GalaxyToon
                 return;
             }
             driving = true;
+            if (!Application.isPlaying || Time.unscaledTime >= nextScan) FindTargets();
             var now = new Vector4(wet, sweat, liquid, foam);
             var extra = new Vector4(rain, dirt, scratch, blush);
             var more = new Vector2(blushLines, gloom);
-            if (now == applied && liquidColor == appliedColor && extra == appliedExtra && more == appliedMore) return; // 変わったときだけ書く
+            if (now == applied && liquidColor == appliedColor && extra == appliedExtra && more == appliedMore && overrideMaterials == appliedOverride) return; // 変わったときだけ書く
             appliedMore = more;
+            appliedOverride = overrideMaterials;
             applied = now;
             appliedExtra = extra;
             appliedColor = liquidColor;

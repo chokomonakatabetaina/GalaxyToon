@@ -44,7 +44,7 @@ Maps a sphere texture by the normal direction seen from the camera. Used for met
 | Hide MatCap in Shadow | How much it is weakened in shadow |
 | MatCap 2 | Second sphere texture |
 | MatCap 2 Color | Multiplied color. Alpha is strength |
-| MatCap 2 Blend | Add or Multiply |
+| MatCap 2 Blend | Add, Multiply, Screen (brightens without blowing out), or Replace |
 | MatCap 2 Mask (R) | Appears only where R is white |
 | Hide MatCap 2 in Shadow | How much it is weakened in shadow |
 
@@ -106,6 +106,7 @@ Lights the inner edge of the silhouette. Turns on when the color alpha is above 
 | Depth Rim | When ON, uses the depth texture to light only the silhouette edge (not bumps inside the body) |
 | Depth Rim Width | Width of the lit edge (cm) |
 | Depth Rim Depth Threshold | Treated as an edge when the object behind is farther than this (m) |
+| Edge Light Mask | One texture that decides where edge lights appear. White = visible, black = hidden. R = rim / backlight, G = rim shade, B = iridescence / velvet, A = clear coat |
 
 > Depth Rim requires **Depth Texture** to be ON in the URP Asset.
 

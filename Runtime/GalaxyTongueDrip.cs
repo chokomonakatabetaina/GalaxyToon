@@ -13,18 +13,18 @@ namespace GalaxyToon
 
         private GalaxyTears tears;
         private int shapeIndex = -1;
+        private Mesh shapeMesh; // shapeIndex を調べたメッシュ(顔を替えたら調べ直す)
 
-        private void Awake()
-        {
-            tears = GetComponent<GalaxyTears>();
-            if (tears.face != null && tears.face.sharedMesh != null) shapeIndex = tears.face.sharedMesh.GetBlendShapeIndex(tongueShape);
-        }
+        private void Awake() => tears = GetComponent<GalaxyTears>();
 
         private bool wasOut;
         private float nextTime; // 次に垂らす時刻
 
         private void Update()
         {
+            Mesh mesh = tears.face != null ? tears.face.sharedMesh : null;
+            if (mesh == null) return;
+            if (mesh != shapeMesh) { shapeMesh = mesh; shapeIndex = mesh.GetBlendShapeIndex(tongueShape); }
             if (shapeIndex < 0) return;
             bool isOut = tears.face.GetBlendShapeWeight(shapeIndex) > threshold;
             // 舌を出した瞬間に1回。その後は、舌を出したままで液体がまだ舌先に残っていれば、間隔ごとにもう一度

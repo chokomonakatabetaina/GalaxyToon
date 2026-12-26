@@ -107,6 +107,9 @@ namespace GalaxyToon.Editor
                 { "_Bump2Map", "Detail Normal Map (fine bumps)" },
                 { "_Bump2Scale", "Detail Normal Strength" },
                 { "_Bump2Emboss", "Detail Normal Emboss (lighter toward the light, darker away)" },
+                { "_BumpShadeStrength", "Bumps in the Shadow Border (0 = the shadow shape stays smooth; bumps show only in highlights, rim and reflections)" },
+                { "_BackFaceColor", "Back Face Color (A = strength; cape and skirt lining. Only when both sides are drawn)" },
+                { "_BackFaceShade", "Shade the Back Faces (inside of hair and skirts, when both sides are drawn)" },
                 // 色調補正
                 { "_HueShift", "Hue Shift" },
                 { "_Saturation", "Saturation" },
@@ -266,6 +269,7 @@ namespace GalaxyToon.Editor
                 { "_DepthRim", "Depth Rim (light only the silhouette)" },
                 { "_RimDepthWidth", "Depth Rim Width (cm)" },
                 { "_RimDepthThreshold", "Depth Rim Depth Threshold (m)" },
+                { "_EdgeMask", "Edge Light Mask (white = visible, black = hidden. R = rim / backlight, G = rim shade, B = iridescence / velvet, A = clear coat)" },
                 { "_BackLightTint", "Backlight Color (A = strength)" },
                 { "_BackLightEdge", "Backlight Border" },
                 { "_BackLightSoft", "Backlight Blur" },
@@ -340,6 +344,7 @@ namespace GalaxyToon.Editor
                 { "_RustAmount", "Rust" },
                 { "_RustColor", "Rust Color (A = opacity)" },
                 { "_RustScale", "Rust Density (per meter)" },
+                { "_FxNoiseUV", "Stick Dirt, Rust and Soak Patterns to UV (for skinned characters: the pattern does not slide when the body moves. Densities become per UV unit)" },
                 { "_FxBump", "Droplet / Streak Bump" },
                 // ディゾルブ
                 { "_UseDissolve", "Use Dissolve" },

@@ -14,8 +14,9 @@
 #ifndef GALAXY_TOON_FORWARD_INCLUDED
 #define GALAXY_TOON_FORWARD_INCLUDED
 
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl" // Input より先に(GalaxyToonGlobals.hlsl の追加ライトの関数が使う)
 #include "GalaxyToonInput.hlsl"
-#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl" // _HAIR_SHADOW のときは GalaxyToonExtra.hlsl が読む
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
 #include "GalaxyToonFx.hlsl"    // 濡れ・汗・液体・泡・雨・汚れ・傷(ハッシュ関数もここ)
@@ -29,7 +30,7 @@ struct Attributes
     float4 tangentOS : TANGENT;
     float2 uv : TEXCOORD0;
     float2 lightmapUV : TEXCOORD1;
-    float ringMask : TEXCOORD3;      // 頂点に持たせた天使の輪の範囲(UV4 の x。_RingMode=頂点の輪のときだけ使う)
+    float2 ringMask : TEXCOORD3;      // UV4 の x は天使の輪の範囲、y は髪の内側の暗さ
     float3 shadowNormalTS : TEXCOORD6; // 影だけに使う法線(接空間。UV7。_ShadowNormalOn のときだけ使う)
     half4 color : COLOR;   // 頂点カラー(影の出やすさ R・境界のずらし G。メッシュに無ければ白)
     UNITY_VERTEX_INPUT_INSTANCE_ID // GPU インスタンシング(RenderMeshInstanced)用
@@ -48,9 +49,10 @@ struct Varyings
         float2 lightmapUV : TEXCOORD6;
     #endif
     half4 softFxColor : TEXCOORD7; // xy=触れるとへこむの見た目(x=近づくものの影 y=押した強さ) zw=頂点カラーの R(影の出やすさ)・G(境界のずらし)
-    float3 uv2 : TEXCOORD8;        // xy=2 番目の UV(天使の輪の帯) z=頂点の輪の範囲
+    float4 uv2 : TEXCOORD8;        // xy=2 番目の UV(天使の輪の帯) z=頂点の輪の範囲、w=内側の暗さ
     float3 shadowNormalWS : TEXCOORD9; // 影だけに使う法線(ワールド。無ければ 0)
     UNITY_VERTEX_INPUT_INSTANCE_ID
+    UNITY_VERTEX_OUTPUT_STEREO
 };
 
 Varyings GalaxyToonVert(Attributes input)
@@ -58,15 +60,18 @@ Varyings GalaxyToonVert(Attributes input)
     Varyings output;
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
-    float3 softNormalWS = GalaxySoftTouchNormal(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv);
     // 頂点を動かす処理(触れるとへこむ → 濡れて縮む → 髪の揺れ)。影・深度・輪郭線のパスも同じ順で動かすので、形がずれない
-    float3 positionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(GalaxySoftTouch(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv), normalWS));
+    float3 softNormalWS;
+    half2 softFx;
+    float3 positionWS = GalaxySoftTouchSurface(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv, softNormalWS, softFx);
+    positionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(positionWS, normalWS));
     output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, normalWS, input.uv);
     output.positionWS = positionWS;
     output.normalWS = softNormalWS;
-    output.softFxColor = half4(GalaxySoftTouchFx(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv), input.color.rg);
-    output.uv2 = float3(input.lightmapUV, input.ringMask);
+    output.softFxColor = half4(softFx, input.color.rg);
+    output.uv2 = float4(input.lightmapUV, input.ringMask);
     output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
     output.fogFactor = ComputeFogFactor(output.positionCS.z);
     output.positionOS = input.positionOS.xyz;
@@ -87,47 +92,30 @@ Varyings GalaxyToonVert(Attributes input)
 
 // ================================================================ 光
 
-/// ライトの色を整える: 環境光を足し、モノクロ化して、明るさの下限・上限で挟む(白飛び・真っ暗を防ぐ)。
-/// ambient は環境光(焼いた光があればそれ、無ければシーンの環境光)。主光源と一緒に挟むので、焼いたランプの光でも白飛びしない。
-half3 GalaxyToonLightColor(half3 lightColor, half3 ambient)
+/// 明るさだけを段にする(色味は保つ)。赤・緑・青を別々に段にすると、少し色の付いた暗い映り込みが、真っ青・真っ赤など元に無い色の帯になる
+half3 GalaxyPosterize(half3 color, half steps)
 {
-    lightColor += ambient * _AmbientStrength;
-    lightColor = lerp(lightColor, Luminance(lightColor).xxx, _LightGray);
-    half m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
-    // 光の色の正規化: いちばん明るいチャンネルを 1(ビューアではライトの明るさ)にそろえ、色味だけ残す(暗い色のライトでも塗りが暗くならない)
-    lightColor = lerp(lightColor, lightColor / m * (_GalaxyLightLevel > 0.0h ? _GalaxyLightLevel : 1.0h), _LightNormalize);
-    // 明るさの上限をなめらかに: 1 を超えた分を 1 + x/(1+x) に寄せる(急に頭打ちにしない)
-    m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
-    if (_LightSoftLimit > 0.001h && m > 1.0h)
-    {
-        half over = m - 1.0h;
-        lightColor *= lerp(1.0h, (1.0h + over / (1.0h + over)) / m, _LightSoftLimit);
-    }
-    // 上限は色味を保って下げる(成分ごとに切ると、明るい光は赤・緑・青が同じ上限に張り付いて白になり、光の色が消える)
-    m = max(max(lightColor.r, lightColor.g), max(lightColor.b, 1e-3h));
-    lightColor *= min(1.0h, GALAXY_LIGHT_CEILING / m);
-    return max(lightColor, _LightFloor);
+    if (steps <= 0.5h) return color;
+    half m = max(max(color.r, color.g), max(color.b, 1e-3h));
+    return color * (floor(m * steps + 0.5h) / (steps * m));
 }
 
 /// 主光源: キャラ専用ライト(GalaxyToonLight)が設定されていればそれ、無ければシーンのメインライト。
 /// 落ち影(shadow)はどちらの場合もシーンのメインライトのシャドウマップから読む。
 void GalaxyToonMainLight(float3 positionWS, out half3 direction, out half3 color, out half shadow)
 {
-    // 落ち影を受ける位置を光の向きへ少しずらす(。顔・体の自己影の汚れを減らす)。光の計算は元の位置
-    float3 shadowPos = positionWS;
-    if (_ReceiveShadowOffset > 0.001h) shadowPos += GetMainLight().direction * (_ReceiveShadowOffset * 0.01);
-    Light main = GetMainLight(TransformWorldToShadowCoord(shadowPos), positionWS, half4(1, 1, 1, 1));
-    shadow = main.shadowAttenuation;
-    direction = main.direction;
-    color = main.color;
-    float3 toonDir = GalaxyToonLightDir();
-    bool useToonLight = _LightSource < 0.5h && dot(toonDir, toonDir) > 1e-4;
-    if (useToonLight)
+    Light main = GetMainLight();
+    shadow = 1.0h;
+    // 落ち影を受けないマテリアル(既定)では影のマップを読まない(やわらかい影は 1 画素で最大 16 回読む)
+    UNITY_BRANCH if (_CastShadowAmount > 0.0h && !GalaxyLightLayerOff(main.layerMask)) // 層で外したライトは、影も受けない
     {
-        direction = normalize(toonDir);
-        color = GalaxyToonLightColor();
+        // 落ち影を受ける位置を光の向きへ少しずらす(顔・体の自己影の汚れを減らす)。光の計算は元の位置
+        float3 shadowPos = positionWS + main.direction * (_ReceiveShadowOffset * 0.01);
+        shadow = GetMainLight(TransformWorldToShadowCoord(shadowPos), positionWS, half4(1, 1, 1, 1)).shadowAttenuation;
     }
-    if (_LightSource > 1.5h) color = 0; // 「焼いた光+影だけ」: メインライトの光は足さず、落ちる影だけ使う(焼き込んだ背景用)
+    direction = GalaxyKeyLightDir();
+    color = GalaxyKeyLightColor();
+    if (_LIGHT_COOKIES && !GalaxyUsesToonLight()) color *= SampleMainLightCookie(positionWS);
 }
 
 /// 追加ライト1つぶんの明るさ。当たる/当たらないを影1の境界で切り(トゥーン)、明るさは N・L で落とす(全面ベタに明るくしない)
@@ -145,46 +133,73 @@ half3 GalaxyToonAddLightDiffuse(Light light, half3 normal)
         lit = step(0.5h, lit);
     }
     half3 c = lerp(light.color, Luminance(light.color).xxx, _AddLightMono);
-    return min(c * (atten * lit), _AddLightMax);
+    return GalaxyScaleLight(c, atten * lit, _AddLightMax);
 }
 
 /// 追加ライト1つぶんの、濡れた面・しずくに出る小さく鋭いきらめき(照明で雨粒が光る)
 half3 GalaxyToonAddLightGloss(Light light, half3 normal, half3 viewDir)
 {
     half nh = saturate(dot(normal, normalize(light.direction + viewDir)));
-    return light.color * (light.distanceAttenuation * light.shadowAttenuation * GalaxyTooningNoAA(nh, 0.985h, 0.03h));
+    return GalaxyScaleLight(light.color, light.distanceAttenuation * light.shadowAttenuation * GalaxyTooningNoAA(nh, 0.985h, 0.03h), 1000.0h); // 見た目は変えず、16 ビットの値のあふれだけを防ぐ
 }
 
-/// 追加ライト(点光源・スポット)を全部回して、明るさ(diffuse)ときらめき(gloss)を1回のループで集める。
-/// 使わない方は呼び出し側で捨てればコンパイラが計算ごと消す。
-void GalaxyToonAdditionalLights(float3 positionWS, half3 normal, half3 viewDir, float4 positionCS, out half3 diffuse, out half3 gloss)
+/// 追加ライト1つぶんのハイライト。border・soft・ランプは主光源のハイライトと同じ物を渡す(ループの中なので、画面の変化でのぼかしは無い)。光の裏の面には出さない
+half3 GalaxyToonAddLightHighlight(Light light, half3 normal, half3 viewDir, half border, half soft, bool useRamp, float rampRowV)
 {
-    diffuse = 0;
-    gloss = 0;
+    half nh = saturate(dot(normal, normalize(light.direction + viewDir)));
+    half3 shape = GalaxyTooningNoAA(nh, border, soft);
+    UNITY_BRANCH if (useRamp) shape = SAMPLE_TEXTURE2D_LOD(_SpecularRampTex, sampler_linear_clamp, float2(saturate((nh - border) / max(1.0h - border, 1e-3h)), rampRowV), 0).rgb;
+    half3 c = lerp(light.color, Luminance(light.color).xxx, _AddLightMono);
+    return GalaxyScaleLight(c, light.distanceAttenuation * light.shadowAttenuation * saturate(dot(normal, light.direction) * 8.0h), _AddLightMax) * shape;
+}
+
+/// つや(_GLOSSY)のハイライトの境界とぼかし: つやつやなほど小さく鋭い。主光源と追加ライトで同じ形にする
+half2 GalaxyGlossShape(half smoothness) { return half2(1.0h - lerp(0.3h, 0.004h, smoothness), 0.01h + 0.05h * (1.0h - smoothness)); }
+
+/// 追加ライト(点光源・スポット)を足し合わせた物
+struct GalaxyAddLights
+{
+    half3 diffuse;  // 面の明るさ
+    half3 gloss;    // 濡れた面・しずくのきらめき
+    half3 specular; // ハイライト(_SPECULAR)
+    half3 shine;    // つやのハイライト(_GLOSSY)
+};
+
+void GalaxyAddLight(Light light, half3 normal, half3 viewDir, half smoothness, float rampRowV, inout GalaxyAddLights sum)
+{
+    sum.diffuse += GalaxyToonAddLightDiffuse(light, normal);
+    sum.gloss += GalaxyToonAddLightGloss(light, normal, viewDir);
+    if (_SPECULAR) sum.specular += GalaxyToonAddLightHighlight(light, normal, viewDir, 1.0h - _SpecularSize, _SpecularSoft, _SpecularRampOn > 0.5h, rampRowV);
+    if (_GLOSSY) sum.shine += GalaxyToonAddLightHighlight(light, normal, viewDir, GalaxyGlossShape(smoothness).x, GalaxyGlossShape(smoothness).y, false, 0.0);
+}
+
+/// 追加ライト(点光源・スポット)を全部回して、1回のループで集める
+GalaxyAddLights GalaxyToonAdditionalLights(float3 positionWS, half3 normal, half3 viewDir, float4 positionCS, half smoothness, float rampRowV)
+{
+    GalaxyAddLights sum = (GalaxyAddLights)0;
     #if defined(_ADDITIONAL_LIGHTS)
         // LIGHT_LOOP_BEGIN(クラスターライティング)は inputData という名前の変数を読む
         InputData inputData = (InputData)0;
         inputData.positionWS = positionWS;
         inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(positionCS);
-        half4 shadowMask = half4(1, 1, 1, 1);
         uint pixelLightCount = GetAdditionalLightsCount();
         #if USE_CLUSTER_LIGHT_LOOP
             // クラスター方式では、メイン以外の平行光源はライトループの外で別に回す(URP の決まり)
             [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
-            {
-                Light light = GetAdditionalLight(lightIndex, positionWS, shadowMask);
-                diffuse += GalaxyToonAddLightDiffuse(light, normal);
-                gloss += GalaxyToonAddLightGloss(light, normal, viewDir);
-            }
+                GalaxyAddLight(GalaxyToonAdditionalLight(lightIndex, positionWS), normal, viewDir, smoothness, rampRowV, sum);
         #endif
         LIGHT_LOOP_BEGIN(pixelLightCount)
-            Light light = GetAdditionalLight(lightIndex, positionWS, shadowMask);
-            diffuse += GalaxyToonAddLightDiffuse(light, normal);
-            gloss += GalaxyToonAddLightGloss(light, normal, viewDir);
+            GalaxyAddLight(GalaxyToonAdditionalLight(lightIndex, positionWS), normal, viewDir, smoothness, rampRowV, sum);
         LIGHT_LOOP_END
     #endif
-    diffuse *= _AdditionalLightStrength;
-    gloss *= _AdditionalLightStrength;
+    sum.diffuse *= _AdditionalLightStrength;
+    sum.gloss *= _AdditionalLightStrength;
+    sum.specular *= _AdditionalLightStrength;
+    sum.shine *= _AdditionalLightStrength;
+    // ハイライトは肌の明るさの上限の後で足すので、ここで止める(灯りの近くで白く飛ばさない)
+    sum.specular *= min(1.0h, GALAXY_LIGHT_CEILING / max(max(sum.specular.r, sum.specular.g), max(sum.specular.b, 1e-3h)));
+    sum.shine *= min(1.0h, GALAXY_LIGHT_CEILING / max(max(sum.shine.r, sum.shine.g), max(sum.shine.b, 1e-3h)));
+    return sum;
 }
 
 // ================================================================ 地の色・法線
@@ -435,9 +450,8 @@ half4 GalaxyToonLitFallback(Varyings input, half4 albedo, half3 normal, half3 vi
     surface.emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_linear_repeat, input.uv * _EmissionMap_ST.xy + _EmissionMap_ST.zw).rgb * _EmissionColor.rgb;
     half3 lit = UniversalFragmentPBR(litInput, surface).rgb;
     // キャラ専用ライトで照らしているマテリアルは、そのライトもふつうのランバートで足す(シーンに太陽が無いと真っ暗になるので)
-    float3 toonDir = GalaxyToonLightDir();
-    if (_LightSource < 0.5h && dot(toonDir, toonDir) > 1e-4)
-        lit += albedo.rgb * GalaxyToonLightColor() * saturate(dot(normal, normalize(toonDir))) * (1.0h - _Metallic);
+    if (GalaxyUsesToonLight())
+        lit += albedo.rgb * GalaxyToonLightColor() * saturate(dot(normal, GalaxyKeyLightDir())) * (1.0h - _Metallic);
     return half4(MixFog(lit, input.fogFactor), albedo.a);
 }
 
@@ -451,22 +465,24 @@ half GalaxyScreenShadow(float3 positionWS, float4 positionCS, half3 lightDir, ha
 {
     float zShift = GalaxyZShift(positionWS, normal, meshUV);
     bool perspective = _PerspectiveRemoval > 0.001h && _PerspectiveCenter.w > 0.5;
+    float centerW = perspective ? TransformWorldToHClip(_PerspectiveCenter.xyz).w : 0.0;
     float3 start = positionWS + normal * 0.002;
+    // 光の向きへまっすぐ進むので、画面の位置も奥行きも、始めと終わりの間をまっすぐ変わる(1 歩ごとに行列を掛けない)
+    float4 startCS = TransformWorldToHClip(start);
+    float4 stepCS = TransformWorldToHClip(start + lightDir * len) - startCS;
+    float startDepth = -TransformWorldToView(start).z - zShift;
+    float stepDepth = -TransformWorldToViewDir(lightDir * len).z;
     half occluded = 0.0h;
     [unroll]
     for (int i = 0; i < 16; i++)
     {
-        float3 p = start + lightDir * ((i + 0.5) / 16.0 * len);
-        float4 cs = TransformWorldToHClip(p);
-        if (perspective)
-        {
-            float centerW = TransformWorldToHClip(_PerspectiveCenter.xyz).w;
-            if (centerW > 1e-4) cs.xy = lerp(cs.xy, cs.xy * (cs.w / centerW), _PerspectiveRemoval);
-        }
+        float t = (i + 0.5) / 16.0;
+        float4 cs = startCS + stepCS * t;
+        if (centerW > 1e-4) cs.xy = lerp(cs.xy, cs.xy * (cs.w / centerW), _PerspectiveRemoval);
         float2 uv = float2(cs.x, cs.y * _ProjectionParams.x) / cs.w * 0.5 + 0.5;
         if (any(uv < 0) || any(uv > 1)) continue;
-        float depth = -TransformWorldToView(p).z - zShift;
-        float scene = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+        float depth = startDepth + stepDepth * t;
+        float scene = GalaxyEyeDepth(SampleSceneDepth(uv));
         float behind = depth - scene;
         occluded = max(occluded, (half)(smoothstep(0.001, 0.004, behind) * step(behind, thickness)));
     }
@@ -481,14 +497,9 @@ half GalaxyBackLightSilhouette(float3 positionWS, half3 normal)
     float4 cs = TransformWorldToHClip(p);
     float2 uv = float2(cs.x, cs.y * _ProjectionParams.x) / cs.w * 0.5 + 0.5;
     if (any(uv < 0) || any(uv > 1)) return 1.0h;
-    float scene = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+    float scene = GalaxyEyeDepth(SampleSceneDepth(uv));
     return (half)smoothstep(0.02, 0.05, scene + TransformWorldToView(p).z);
 }
-
-// キャラ専用のシャドウマップ(Galaxy Character Shadow Feature が入れる。params: x=濃さ y=1/大きさ z=ぼかし(画素) w=1 で有効)
-TEXTURE2D_SHADOW(_GalaxyCharShadowMap);
-float4x4 _GalaxyCharShadowMatrix;
-float4 _GalaxyCharShadowParams;
 
 half GalaxyContactShadow(float3 positionWS, float4 positionCS, half3 lightDir, half3 normal, float2 meshUV)
 {
@@ -524,19 +535,32 @@ half GalaxyCharacterShadow(float3 positionWS, half3 normal)
     return lerp(1.0h, sum, (half)_GalaxyCharShadowParams.x);
 }
 
-/// 星空(マントの裏など): 画面に貼りつく星を 3 層、層ごとに視線で少しずらし(奥行き)、ゆっくり瞬かせる。星雲の色を薄く重ねる
-half3 GalaxyStarry(float4 positionCS, half3 viewDir, float2 uv)
+/// 顔が横を向いた量(0=正面・真後ろ 1=真横)。上下の向きは数えない(見下ろすカメラ・うつむきを、横顔とみなさない)
+half GalaxyFaceSide(float3 faceForward, half3 viewDir)
 {
-    half mask = SAMPLE_TEXTURE2D(_StarryMask, sampler_linear_repeat, uv).r;
-    if (mask <= 0.001h) return 0;
-    float2 screenUV = GetNormalizedScreenSpaceUV(positionCS);
-    screenUV.x *= _ScreenParams.x / max(_ScreenParams.y, 1.0);
-    float3 viewVS = mul((float3x3)UNITY_MATRIX_V, -viewDir);
+    float3 faceRight = dot(_FaceRight.xyz, _FaceRight.xyz) > 1e-4 ? normalize(_FaceRight.xyz) : normalize(mul((float3x3)UNITY_MATRIX_M, float3(1, 0, 0)));
+    float2 flatView = float2(dot(viewDir, faceForward), dot(viewDir, faceRight));
+    return (half)(1.0 - abs(flatView.x) / max(length(flatView), 1e-3));
+}
+
+/// 屈折で引く、後ろの景色。ずらした先にこの面より手前の物があれば、ずらさずに引く(ガラスの前の手や髪の色が、ガラスの中に写り込まない)
+half3 GalaxyRefractedColor(float2 screenUV, float2 offset, float surfaceDepth)
+{
+    // 自分の画素の深度が自分より手前なら、深度テクスチャが無い(灰色 0.5 が返る)。そのときは判定せずにずらす
+    bool depthValid = GalaxyEyeDepth(SampleSceneDepth(screenUV)) >= surfaceDepth * 0.999;
+    bool inFront = depthValid && GalaxyEyeDepth(SampleSceneDepth(screenUV + offset)) < surfaceDepth;
+    return SampleSceneColor(inFront ? screenUV : screenUV + offset);
+}
+
+/// 星 3 層。turn=カメラの向きで流す量(ラジアン)
+half3 GalaxyStars(float2 screenUV, float2 viewShift, float2 turn)
+{
     half3 stars = 0;
     [unroll]
     for (int k = 0; k < 3; k++)
     {
-        float2 p = screenUV * _StarryScale * (1.0 + k * 0.7) + viewVS.xy * _StarryParallax * (k + 1) * 3.0 + k * 17.31;
+        float cells = _StarryScale * (1.0 + k * 0.7);
+        float2 p = (screenUV + turn * (_StarryParallax * (k + 1) / 3.0)) * cells + viewShift * _StarryParallax * (k + 1) * 3.0 + k * 17.31;
         float2 cell = floor(p);
         float2 f = frac(p) - 0.5;
         float r1 = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
@@ -545,8 +569,29 @@ half3 GalaxyStarry(float4 positionCS, half3 viewDir, float2 uv)
         float d = length(f - offset * 0.7);
         float size = lerp(0.02, 0.09, r2 * r2);
         float twinkle = 0.55 + 0.45 * sin(_Time.y * (1.0 + r1 * 3.0) + r2 * 6.2831);
-        stars += _StarryColor.rgb * (smoothstep(size, 0.0, d) * twinkle * step(0.55, r1) / (1.0 + k));
+        float drawn = clamp(cells / _ScreenParams.y, size, 0.15); // 1 画素より細い星は 1 画素に太らせ、その分淡く(画面の大きさで星が消えない)
+        stars += _StarryColor.rgb * (smoothstep(drawn, 0.0, d) * (size / drawn) * twinkle * step(0.55, r1) / (1.0 + k));
     }
+    return stars;
+}
+
+/// 星空(マントの裏など): 画面に貼りつく星を 3 層、層ごとに視線で少しずらし(奥行き)、ゆっくり瞬かせる。星雲の色を薄く重ねる
+half3 GalaxyStarry(float4 positionCS, half3 viewDir, float2 uv)
+{
+    half mask = SAMPLE_TEXTURE2D(_StarryMask, sampler_linear_repeat, uv).r;
+    if (mask <= 0.001h) return 0;
+    float2 screenUV = GetNormalizedScreenSpaceUV(positionCS);
+    screenUV.x *= _ScreenParams.x / max(_ScreenParams.y, 1.0);
+    float3 viewVS = mul((float3x3)UNITY_MATRIX_V, -viewDir);
+    // カメラを回すと、奥の層ほど大きく流れる(画面の位置だけで作ると、どちらから見ても同じ模様が貼りついて、奥行きが出ない)
+    float3 forward = -UNITY_MATRIX_V[2].xyz;
+    float2 turn = float2(atan2(forward.x * 0.8 + forward.z * 0.6 + 1e-5, forward.z * 0.8 - forward.x * 0.6), asin(clamp(forward.y, -1.0, 1.0)));
+    half3 stars = GalaxyStars(screenUV, viewVS.xy, turn);
+    // 方位は 1 周すると値が 2π 跳び、真上・真下では定まらない。その近くでは、跳んだ先の模様・方位を使わない模様へ、少しずつ混ぜて移る(一度に入れ替わらない)
+    half wrap = (half)(1.0 - smoothstep(0.0, 0.5, turn.x + PI));
+    half level = (half)smoothstep(0.1, 0.35, length(forward.xz));
+    UNITY_BRANCH if (wrap > 0.0h) stars = lerp(stars, GalaxyStars(screenUV, viewVS.xy, turn + float2(TWO_PI, 0.0)), wrap);
+    UNITY_BRANCH if (level < 1.0h) stars = lerp(GalaxyStars(screenUV, viewVS.xy, float2(0.0, turn.y)), stars, level);
     float nebula = 0.5 + 0.5 * sin(screenUV.x * 3.1 + screenUV.y * 2.3 + sin(screenUV.y * 5.0 + _Time.y * 0.05));
     return (stars + _StarryNebula.rgb * nebula * _StarryNebula.a * 0.25) * mask * _StarryStrength;
 }
@@ -574,12 +619,41 @@ half GalaxyCreviceOcclusion(float3 positionWS, float4 positionCS, half3 normal)
         float4 sampleCS = TransformWorldToHClip(sampleWS);
         float2 uv = float2(sampleCS.x, sampleCS.y * _ProjectionParams.x) / sampleCS.w * 0.5 + 0.5; // ComputeScreenPos と同じ
         float sampleDepth = -TransformWorldToView(sampleWS).z;
-        float sceneDepth = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+        float sceneDepth = GalaxyEyeDepth(SampleSceneDepth(uv));
         float behind = sampleDepth - sceneDepth;
         hidden += (half)(step(0.002, behind) * saturate(radius * 2.0 / max(behind, 1e-4)));
     }
 
     return 1.0h - hidden / 8.0h;
+}
+
+/// 縞の線が、この画素を覆う割合(0〜1)。u=線と直交する向きの位置(線の間隔が 1) width=線の太さ perPixel=1 画素ぶんの u の変化。
+/// 線を 0/1 で切ると斜めの線が階段・モアレになるので、幅 1 画素の範囲の平均を式で出す(画素より細かい縞は、平均の濃さになる)
+half GalaxyHatchCoverage(float u, float width, float perPixel)
+{
+    float2 ends = u + float2(0.5, -0.5) * perPixel;
+    float2 inked = floor(ends) * width + min(frac(ends), width);
+    return (half)saturate((inked.x - inked.y) / perPixel);
+}
+
+/// 物体の座標を m にそろえる(拡大縮小した物・FBX の 100 倍などの読み込み拡大でも、「1m あたり」の細かさが変わらない)
+float3 GalaxyMetersOS(float3 positionOS)
+{
+    float4x4 m = UNITY_MATRIX_M;
+    return positionOS * float3(length(m._m00_m10_m20), length(m._m01_m11_m21), length(m._m02_m12_m22));
+}
+
+/// 顔の法線: 頭を球とみなした法線へ寄せ(なめらかな丸い陰影)、さらに顔の正面へ寄せる(鼻・頬の細かい影を消す)
+half3 GalaxyFaceNormal(half3 normal, float3 positionWS, float3 faceForward)
+{
+    if (_FaceCenter.w > 0.5 && _FaceSphere > 0.0h)
+    {
+        float3 fromCenter = positionWS - _FaceCenter.xyz;
+        float3 faceUp = normalize(cross(_FaceForward.xyz, _FaceRight.xyz));
+        fromCenter -= faceUp * (dot(fromCenter, faceUp) * _FaceCylinder);
+        normal = normalize(lerp(normal, (half3)normalize(fromCenter), _FaceSphere));
+    }
+    return normalize(lerp(normal, (half3)faceForward, _FaceShading));
 }
 
 // 通常とアニメで同じ輪の形、色、範囲を使う。照明色はアニメでは影とまとめて反映する。
@@ -658,14 +732,139 @@ void GalaxyApplyHairRing(inout half3 color, Varyings input, half3 normal, float3
     }
 }
 
+// 主光源による質感は通常描画とアニメの髪で共用する。
+void GalaxyApplySpecular(inout half3 color, Varyings input, half nh, half lit1, half3 lightColor,
+    half4 ilm, float rampRowV, half3 extraSpecular)
+{
+    // ハイライト(段のついた光沢。髪・瞳・金属・革など)。
+    // マスク(_SpecularMask)で金具や革だけ光らせ、_SpecularShadowMask を下げると影の中でも金属や革が鈍く光る(トゥーンと PBR の中間の表現)
+    half specArea = _SpecularColor.a * SAMPLE_TEXTURE2D(_SpecularMask, sampler_linear_repeat, input.uv).r * ilm.r * ilm.b;
+    half specMask = specArea * lerp(1.0h, lit1, _SpecularShadowMask);
+    color += _SpecularColor.rgb * extraSpecular * specArea; // 追加ライトのハイライトは、主光源の影の側でも出る
+    if (_SpecularRampOn > 0.5h)
+    {
+        // ランプで光の形と色を決める: 光の外側(0)→中心(1)の位置でランプを引く(段・縞・色の移り変わりを絵で作れる)
+        half u = saturate((nh - (1.0h - _SpecularSize)) / max(_SpecularSize, 1e-3h));
+        half3 specRamp = SAMPLE_TEXTURE2D(_SpecularRampTex, sampler_linear_clamp, float2(u, rampRowV)).rgb;
+        color += specRamp * _SpecularColor.rgb * lightColor * specMask;
+    }
+    else
+    {
+        // チラつきを抑える: 画素あたりの nh の変化だけ境界をぼかす(遠い・細かい所で点滅しない)
+        half spec = GalaxyTooning(nh, 1.0h - _SpecularSize, _SpecularSoft + fwidth(nh) * _SpecularAA) * specMask;
+        color += _SpecularColor.rgb * lightColor * spec;
+    }
+}
+
+void GalaxyApplyGloss(inout half3 color, Varyings input, half4 albedo, half3 normal, half3 viewDir,
+    half nh, half lit1, half3 lightColor, half metallic, half smoothness, half3 extraShine)
+{
+    // つやのハイライト: つやつやなほど小さく鋭く、強く
+    half3 specTint = lerp(half3(1, 1, 1), albedo.rgb, metallic);
+    half animeGloss = 1.0h;
+    if (_ANIME)
+    {
+        animeGloss = 1.0h - _AnimeNoGloss; // アニメ塗り: 写実的なつや・映り込みを消す
+    }
+    half glossSpec = GalaxyTooning(nh, GalaxyGlossShape(smoothness).x, GalaxyGlossShape(smoothness).y);
+    color += specTint * (lightColor * glossSpec * lerp(0.4h, 1.0h, lit1) + extraShine) * (smoothness * smoothness * animeGloss);
+    // 映り込み(反射プローブ)を段階に分けてトゥーンらしくする
+    half3 reflectDir = reflect(-viewDir, normal);
+    half3 refl = 0;
+    UNITY_BRANCH if (_ReflectionStrength > 0.0h) refl = GlossyEnvironmentReflection(reflectDir, input.positionWS, 1.0h - smoothness, 1.0h, GetNormalizedScreenSpaceUV(input.positionCS));
+    refl = GalaxyPosterize(refl, _ReflectionSteps);
+    half fresnel = lerp(0.04h, 1.0h, metallic) + (1.0h - metallic) * pow(1.0h - saturate(dot(normal, viewDir)), 5.0h) * smoothness;
+    color += refl * specTint * fresnel * _ReflectionStrength * animeGloss * max(0.0, 1.0 + _GalaxyBakedLightOffset); // 映り込みも焼いた光なので一緒に明るさを変える
+    // クリアコート(二層塗装・エナメルの透明ニス層): 下地の色や金属感・アニメ塗りのツヤ消し(_AnimeNoGloss)に関わらず、明示的に設定されたら表面の鋭いハイライトとフレネル反射を乗せる
+    if (_ClearCoat > 0.001h)
+    {
+        half ccSmooth = _ClearCoatSmoothness;
+        half ccSpec = GalaxyTooning(nh, 1.0h - lerp(0.15h, 0.003h, ccSmooth), 0.008h + 0.03h * (1.0h - ccSmooth)) * ccSmooth;
+        half ccFresnel = 0.04h + 0.96h * pow(1.0h - saturate(dot(normal, viewDir)), 5.0h) * ccSmooth;
+        half3 ccRefl = 0;
+        UNITY_BRANCH if (_ReflectionStrength > 0.0h) ccRefl = GlossyEnvironmentReflection(reflectDir, input.positionWS, 1.0h - ccSmooth, 1.0h, GetNormalizedScreenSpaceUV(input.positionCS));
+        ccRefl = GalaxyPosterize(ccRefl, _ReflectionSteps);
+        color += (lightColor * ccSpec * lerp(0.25h, 1.0h, lit1) + ccRefl * ccFresnel * _ReflectionStrength) * (_ClearCoat * SAMPLE_TEXTURE2D(_EdgeMask, sampler_linear_repeat, input.uv).a);
+    }
+    // ベルベット・起毛布(逆フレネル毛羽立ち): 輪郭に向かって布の表面が柔らかく白み、高級なフェルト・ベルベット・ピーチスキン感を出す
+    if (_VelvetColor.a > 0.001h)
+    {
+        half velvetRim = pow(1.0h - saturate(dot(normal, viewDir)), _VelvetPower) * SAMPLE_TEXTURE2D(_EdgeMask, sampler_linear_repeat, input.uv).b;
+        half velvetLit = lerp(0.35h, 1.0h, lit1);
+        color += lerp(albedo.rgb, _VelvetColor.rgb, 0.7h) * lightColor * (velvetRim * _VelvetColor.a * velvetLit);
+    }
+}
+
+void GalaxyApplyRim(inout half3 color, Varyings input, half3 normal, half3 normalVS, half edgeFacing,
+    half3 lightDir, half3 lightColor, half lit1)
+{
+    // リムライト(縁の光)。影の側では弱める
+    half rim = pow(saturate(1.0h - edgeFacing), _RimFalloff);
+    rim = GalaxyTooning(rim, _RimEdge, _RimSoft) * SAMPLE_TEXTURE2D(_EdgeMask, sampler_linear_repeat, input.uv).r;
+    if (_DEPTH_RIM)
+    {
+        // 深度リム: 法線の向きへ少しずらした画面の深度が、自分より十分奥なら「輪郭のすぐ内側」として光らせる(シルエットだけが光る)
+        float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
+        float selfDepth = GalaxyEyeDepth(input.positionCS.z);
+        float2 offset = normalVS.xy * (_RimDepthWidth * 0.01) * GalaxyScreenUVPerMeter(selfDepth); // 幅は cm(ワールド)
+        float sceneDepth = GalaxyEyeDepth(SampleSceneDepth(screenUV + offset));
+        if (_RimDepthSoft > 0.001h)
+        {
+            // やわらかい深度リム: 3 か所(0.6・1・1.4 倍のずらし)で読み、しきい値のまわりをなめらかに
+            float soft = max(_RimDepthSoft * _RimDepthThreshold, 1e-4);
+            float d0 = sceneDepth - selfDepth;
+            float d1 = GalaxyEyeDepth(SampleSceneDepth(screenUV + offset * 0.6)) - selfDepth;
+            float d2 = GalaxyEyeDepth(SampleSceneDepth(screenUV + offset * 1.4)) - selfDepth;
+            rim *= (smoothstep(_RimDepthThreshold - soft, _RimDepthThreshold + soft, d0) +
+                    smoothstep(_RimDepthThreshold - soft, _RimDepthThreshold + soft, d1) +
+                    smoothstep(_RimDepthThreshold - soft, _RimDepthThreshold + soft, d2)) / 3.0;
+        }
+        else
+        {
+            rim *= step(_RimDepthThreshold, sceneDepth - selfDepth);
+        }
+        // 前髪側(半透明で後から描く)は画面の深度に自分が入っていないので、どこでも輪郭と判定されて光る。深度リムは使わない
+        if (_BangFadeMode > 1.5h) rim = 0.0h;
+    }
+    // ライト方向への絞り(_RimLightAlign)と、反対側(影側)の環境色リム(_RimOppositeColor)
+    half ndl01 = saturate(dot(normal, lightDir) * 0.5h + 0.5h);
+    half alignFactor = _RimLightAlign >= 0.0h ? lerp(1.0h, ndl01, _RimLightAlign) : lerp(1.0h, 1.0h - ndl01, -_RimLightAlign);
+    float rimDirLen = length(_RimScreenDir.xy);
+    if (rimDirLen > 1e-3)
+    {
+        float2 rimN = normalVS.xy / max(length(normalVS.xy), 1e-4);
+        alignFactor *= lerp(1.0h, (half)smoothstep(-0.2, 0.6, dot(rimN, _RimScreenDir.xy / rimDirLen)), (half)saturate(rimDirLen));
+    }
+    half mainRim = rim * _RimColor.a * lerp(1.0h, lit1, _RimShadeFade) * alignFactor * (1.0h + GalaxyAudioLevel() * _AudioRim) * GalaxyVolumeRim();
+    color += _RimColor.rgb * GalaxyIlmLut(input.uv, 1).rgb * GalaxyVolumeRimTint() * lightColor * mainRim;
+    if (_RimOppositeColor.a > 0.001h)
+    {
+        half oppRim = rim * _RimOppositeColor.a * (1.0h - ndl01);
+        color += _RimOppositeColor.rgb * lightColor * oppRim;
+    }
+}
+
+half GalaxyWetClumps(inout half3 color, Varyings input, half hairWet)
+{
+    // 濡れ髪: 水で毛がまとまって束になる。毛の流れ(異方性の向き)と直交する向きに細い縞を作り、束と束の間の溝を暗く沈める
+    float2 huv = _AnisoDirection < 0.5h ? input.uv.yx : input.uv.xy; // x=流れと直交(縞の向き) y=流れに沿う(ゆっくり変わる)
+    float n = GalaxyValueNoise2(float2(huv.x * _HairWetClumps, huv.y * _HairWetClumps * 0.12)) * 0.6
+            + GalaxyValueNoise2(float2(huv.x * _HairWetClumps * 2.7 + 5.3, huv.y * _HairWetClumps * 0.3)) * 0.4;
+    half hairClump = smoothstep(0.35h, 0.6h, (half)n);
+    color *= 1.0h - hairWet * 0.35h * (1.0h - hairClump);
+    return hairClump;
+}
+
 half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANTIC) : SV_Target
 {
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input); // 下の行より先に置く(後に置くと、VR + カスケードの影の組み合わせで D3D11 のコンパイラーが内部エラーになる)
     UNITY_SETUP_INSTANCE_ID(input); // フラグメントでも物体の行列(TransformObjectToWorld)を使うので
     GalaxyNearFade(input.positionWS, input.positionCS); // カメラが近いと網目で抜く
 
     // 面の向き(裏面は法線を反転)・接空間・視線
     half3 normal = normalize(input.normalWS);
     normal = IS_FRONT_VFACE(isFront, normal, -normal);
+    half backFace = IS_FRONT_VFACE(isFront, 0.0h, 1.0h);
     half3 geomNormal = normal; // 影のマップのずらしに使う(顔の平らな法線ではずらしが足りず、頬に影のギザギザが出る)
     float3 tangent = SafeNormalize(input.tangentWS.xyz); // 接線の無いメッシュでも NaN(真っ黒)にしない
     float3 bitangent = cross(normal, tangent) * input.tangentWS.w;
@@ -685,7 +884,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     {
         eye = GalaxyEyeSetup(input.uv, viewDir, tangent, bitangent, normal); // 瞳の中は奥行きでずらした UV で引く
         albedo = GalaxyToonAlbedo(eye.uv);
-        albedo.rgb = GalaxyEyeShade(eye, albedo.rgb, (half3)GetMainLight().direction); // まぶたの影・瞳の光の溜まり
+        albedo.rgb = GalaxyEyeShade(eye, albedo.rgb, GalaxyKeyLightDir()); // まぶたの影・瞳の光の溜まり
     }
     else
     {
@@ -746,6 +945,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         half gloom = smoothstep(_FaceGloomBottom, _FaceGloomTop, gloomH) * _FaceGloom * _FaceGloomColor.a;
         albedo.rgb = lerp(albedo.rgb, albedo.rgb * _FaceGloomColor.rgb, gloom);
     }
+    albedo.rgb = lerp(albedo.rgb, _BackFaceColor.rgb, backFace * _BackFaceColor.a); // 裏地の色(掛けずに置き換える: 黒いマントに赤い裏地)
 
     // 顔の正面: GalaxyToonFace が入れた頭の向き。無ければモデルの +Z(SDF 顔影でも使う)
     float3 faceForward = dot(_FaceForward.xyz, _FaceForward.xyz) > 1e-4 ? _FaceForward.xyz : mul((float3x3)UNITY_MATRIX_M, float3(0, 0, 1));
@@ -761,7 +961,23 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
             half3 keyDir, keyColor;
             half unusedShadow;
             GalaxyToonMainLight(input.positionWS, keyDir, keyColor, unusedShadow);
-            half edge = dot(normal, keyDir) - _IllustrationCut;
+            // Studio で髪の質感を有効にしたときだけ、髪の影用法線と束のマップを使う。
+            bool hairLook = _HairLookRealism >= 0.0h;
+            half3 inkNormal = normal;
+            if (hairLook && dot(input.shadowNormalWS, input.shadowNormalWS) > 0.25)
+                inkNormal = normalize(input.shadowNormalWS);
+            half edge = dot(inkNormal, keyDir) - _IllustrationCut;
+            half ringMask = 1.0h;
+            if (_HairMapOn > 0.5h && (hairLook || (_ANISOTROPY && _RingMode > 2.5h && _RingMode < 3.5h)))
+            {
+                half4 hairMap = SAMPLE_TEXTURE2D(_HairMap, sampler_linear_repeat, input.uv);
+                ringMask = hairMap.r;
+                if (hairLook)
+                {
+                    edge += 2.0h * (hairMap.g * (1.0h - saturate(input.uv2.w)) - _HairMapNeutral) * _HairMapStrength;
+                    albedo.rgb *= lerp(1.0h, hairMap.b, _HairMapStrandColor);
+                }
+            }
             if (_FACE_SDF)
             {
                 // SDF の境界は _Shade1Edge。範囲 0 で描いた影の境界をそのまま使う。
@@ -770,25 +986,49 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
                 faceLight = saturate(faceLight + bias * _ShadowBiasStrength);
                 edge = (faceLight - _Shade1Edge) * 2.0h - _IllustrationCut;
             }
-            half band = saturate(0.5h - edge / max(fwidth(edge), 0.0001h));
+            half band = max(saturate(0.5h - edge / max(fwidth(edge), 0.0001h)), backFace * _BackFaceShade);
+            // 0 はアニメの二段影を維持。リアル寄りにすると髪だけ境界を広げる。
+            if (_HairLookRealism > 0.0h)
+                band = lerp(band, saturate(0.5h - edge * 0.5h), _HairLookRealism);
+            half inkWet = 0.0h, inkClump = 1.0h;
+            if (hairLook && _GALAXY_FX && _HairWet > 0.001h)
+            {
+                inkWet = saturate(_HairWet * _WetAmount * _WetReceive);
+                albedo.rgb *= lerp(half3(1, 1, 1), pow(max(albedo.rgb, 1e-3h), _WetDarken * 2.0h), inkWet);
+                inkClump = GalaxyWetClumps(albedo.rgb, input, inkWet);
+            }
             // 影の濃さが 1 を超えても、境界の被覆率やマスク、フェードを増幅しない。
             half mask = SAMPLE_TEXTURE2D(_ShadeAmountMap, sampler_linear_repeat, input.uv).r;
             half amount = band * saturate(_IllustrationDepth) * mask * saturate(1.0h - _GalaxyShadeFade);
             albedo.rgb = lerp(albedo.rgb, GalaxyAnimeShadowColor(albedo.rgb), amount);
             if (_FACE_SDF && _NoseLineColor.a > 0.001h)
             {
-                half side = 1.0h - abs(dot(faceForward, viewDir));
+                half side = GalaxyFaceSide(faceForward, viewDir);
                 half noseMask = SAMPLE_TEXTURE2D(_NoseLineMask, sampler_linear_repeat, input.uv).r;
                 albedo.rgb = lerp(albedo.rgb, _NoseLineColor.rgb, noseMask * smoothstep(_NoseLineSide, _NoseLineSide + 0.15h, side) * _NoseLineColor.a);
             }
-            if (_ANISOTROPY)
+            half3 inkHalfDir = SafeNormalize(keyDir + viewDir);
+            half inkLit = 1.0h - band;
+            const half3 whiteLight = half3(1, 1, 1);
+            const half3 noExtra = half3(0, 0, 0);
+            if (hairLook)
             {
-                half ringMask = 1.0h;
-                if (_RingMode > 2.5h && _RingMode < 3.5h && _HairMapOn > 0.5h)
-                    ringMask = SAMPLE_TEXTURE2D(_HairMap, sampler_linear_repeat, input.uv).r;
-                GalaxyApplyHairRing(albedo.rgb, input, normal, tangent, bitangent, viewDir, SafeNormalize(keyDir + viewDir),
-                    half3(1, 1, 1), 1.0h - band, ringMask, GalaxyRampRowV(input.uv), 0.0h, 1.0h);
+                half nh = saturate(dot(normal, inkHalfDir));
+                half3 highlights = 0;
+                if (_SPECULAR)
+                    GalaxyApplySpecular(highlights, input, nh, inkLit, whiteLight, half4(1, 0, 1, 0), GalaxyRampRowV(input.uv), noExtra);
+                if (_GLOSSY)
+                    GalaxyApplyGloss(highlights, input, albedo, normal, viewDir, nh, inkLit, whiteLight, 0.0h, _Smoothness, noExtra);
+                if (_RIMLIGHT)
+                    GalaxyApplyRim(highlights, input, normal, mul((float3x3)UNITY_MATRIX_V, normal),
+                        abs(dot(normal, viewDir)), keyDir, whiteLight, inkLit);
+                if (inkWet > 0.0h)
+                    highlights += inkWet * _WetGloss * GalaxyTooning(nh, 0.985h, 0.03h) * inkClump;
+                albedo.rgb += highlights;
             }
+            if (_ANISOTROPY)
+                GalaxyApplyHairRing(albedo.rgb, input, normal, tangent, bitangent, viewDir, inkHalfDir,
+                    whiteLight, inkLit, ringMask, GalaxyRampRowV(input.uv), inkWet, inkClump);
             albedo.rgb *= lerp(half3(1, 1, 1), keyColor, _IllustrationLight);
         }
         albedo.rgb += inkGlow;
@@ -803,9 +1043,12 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
 
     // ==== 2. 法線 ====
     half2 detailTS = half2(0, 0);
+    half3 shadeBump = 0; // 影だけに使う法線で、立体感を打ち消す量
     if (_NORMALMAP || _NORMALMAP2)
     {
+        half3 smoothNormal = normal;
         normal = GalaxyToonApplyNormalMaps(input.uv, normal, tangent, bitangent, detailTS);
+        shadeBump = (smoothNormal - normal) * (1.0h - _BumpShadeStrength);
     }
     if (_NET_DENT)
     {
@@ -826,15 +1069,9 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     }
     if (_FACE)
     {
-        // 顔: 頭を球とみなした法線へ寄せ(なめらかな丸い陰影)、さらに顔の正面へ寄せる(鼻・頬の細かい影を消す)
-        if (_FaceCenter.w > 0.5 && _FaceSphere > 0.0h)
-        {
-            float3 fromCenter = input.positionWS - _FaceCenter.xyz;
-            float3 faceUp = normalize(cross(_FaceForward.xyz, _FaceRight.xyz));
-            fromCenter -= faceUp * (dot(fromCenter, faceUp) * _FaceCylinder);
-            normal = normalize(lerp(normal, (half3)normalize(fromCenter), _FaceSphere));
-        }
-        normal = normalize(lerp(normal, (half3)faceForward, _FaceShading));
+        half3 shadeFace = GalaxyFaceNormal(normalize(normal + shadeBump), input.positionWS, faceForward);
+        normal = GalaxyFaceNormal(normal, input.positionWS, faceForward);
+        shadeBump = shadeFace - normal;
     }
 
     // ==== 3. 表面効果(濡れ・汗・液体・泡・雨・汚れ・傷): 法線をずらし、色を変え、つやを足す ====
@@ -842,7 +1079,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     GalaxyToonFxResult fx = (GalaxyToonFxResult)0;
     if (_GALAXY_FX)
     {
-        fx = GalaxyToonFx(input.uv, input.positionWS, input.positionOS, normal, tangent, bitangent);
+        fx = GalaxyToonFx(input.uv, input.positionWS, GalaxyMetersOS(input.positionOS), normal, tangent, bitangent);
         normal = fx.normal;
         albedo.rgb = lerp(albedo.rgb, _LiquidColor.rgb, fx.liquid * _LiquidColor.a);
         // 濡れ: 水を吸うとテクスチャ自身の色が掛かる(自分の色で乗算 = 濃く深く。汚れではない)。
@@ -854,12 +1091,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         hairWet = _HairWet * fx.wet;
         if (hairWet > 0.001h)
         {
-            // 濡れ髪: 水で毛がまとまって束になる。毛の流れ(異方性の向き)と直交する向きに細い縞を作り、束と束の間の溝を暗く沈める
-            float2 huv = _AnisoDirection < 0.5h ? input.uv.yx : input.uv.xy; // x=流れと直交(縞の向き) y=流れに沿う(ゆっくり変わる)
-            float n = GalaxyValueNoise2(float2(huv.x * _HairWetClumps, huv.y * _HairWetClumps * 0.12)) * 0.6
-                    + GalaxyValueNoise2(float2(huv.x * _HairWetClumps * 2.7 + 5.3, huv.y * _HairWetClumps * 0.3)) * 0.4;
-            hairClump = smoothstep(0.35h, 0.6h, (half)n);
-            albedo.rgb *= 1.0h - hairWet * 0.35h * (1.0h - hairClump);
+            hairClump = GalaxyWetClumps(albedo.rgb, input, hairWet);
         }
         albedo.rgb *= 1.0h - 0.12h * fx.sweat; // 汗の粒は少し濃く(水の厚みで色が沈む)
         // 泡: 中はうっすら白く透け、膜(縁・泡どうしの境目)ははっきり白い
@@ -881,7 +1113,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     #if defined(LIGHTMAP_ON)
         // 焼いた光(建物など)。段数を指定すると、焼いた光もトゥーン風にベタ塗りになる
         half3 ambient = SampleLightmap(input.lightmapUV, normal) * max(0.0, 1.0 + _GalaxyBakedLightOffset); // 焼き直さずに明るさを変えられる
-        if (_BakedSteps > 0.5h) ambient = floor(ambient * _BakedSteps + 0.5h) / _BakedSteps;
+        ambient = GalaxyPosterize(ambient, _BakedSteps);
     #else
         half3 ambient = SampleSH(half3(0, 0, 0)); // 向きに関係なく一律(トゥーンのベタ塗りを崩さない)
         // 頭の向きで前と後ろに分ける: 環境光を頭の前・後ろの 2 方向だけで引き、面が前を向くほど前の色。
@@ -898,7 +1130,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
 
     // ==== 5. 影 ====
     // 光の当たり具合 lambert(0=影 1=光)を作り、落ち影・髪の影・AO を掛けてから、影1〜3の境界で切る
-    half3 shadeNormal = dot(input.shadowNormalWS, input.shadowNormalWS) > 0.25 ? (half3)normalize(input.shadowNormalWS) : normal; // 影だけに使う法線があればそれ
+    half3 shadeNormal = dot(input.shadowNormalWS, input.shadowNormalWS) > 0.25 ? (half3)normalize(input.shadowNormalWS) : (_BumpShadeStrength < 1.0h ? normalize(normal + shadeBump) : normal); // 影だけに使う法線があればそれ
     half lambert = _LightSource > 1.5h ? 1.0h : saturate(dot(shadeNormal, lightDir) * 0.5h + 0.5h); // 「影だけ」は面の向きで影にしない(落ち影だけ)
     if (_FACE_SDF)
     {
@@ -914,7 +1146,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     // 低ポリの面の形の帯が出る。N・L が 0〜0.25 の間で落ち影を戻し、境界の近くは影のランプだけで塗る(「影だけ」のときはしない)
     if (_ShadowTerminatorFade > 0.001h && _LightSource < 1.5h)
     {
-        castShadow = lerp(1.0h, castShadow, saturate(dot(normal, lightDir) / (0.25h * _ShadowTerminatorFade)));
+        castShadow = lerp(1.0h, castShadow, saturate(dot(_BumpShadeStrength < 1.0h ? shadeNormal : normal, lightDir) / (0.25h * _ShadowTerminatorFade)));
     }
     if (_FACE_SDF)
     {
@@ -937,15 +1169,14 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     // 明暗境界のすぐ明るい側は、シーンの落ち影と同じく弱める
     if (_LightSource < 1.5h)
     {
-        half charShadow = GalaxyCharacterShadow(input.positionWS, geomNormal);
+        half geomLit = 1.0h;
         if (_ShadowTerminatorFade > 0.001h)
         {
-            half geomLit = saturate(dot(geomNormal, lightDir) / (0.25h * _ShadowTerminatorFade));
-            charShadow = lerp(1.0h, charShadow, geomLit);
+            geomLit = saturate(dot(geomNormal, lightDir) / (0.25h * _ShadowTerminatorFade));
             // 顔: 平らにした法線では光の裏へ回る所も明るいままなので、そこは影のマップ(ギザギザになる)の代わりに面の向きで影にする
             if (_FACE && _GalaxyCharShadowParams.w > 0.5) lambert *= lerp(1.0h, geomLit, (half)_GalaxyCharShadowParams.x);
         }
-        lambert *= charShadow;
+        UNITY_BRANCH if (geomLit > 0.0h) lambert *= lerp(1.0h, GalaxyCharacterShadow(input.positionWS, geomNormal), geomLit); // 光の裏の面では結果を捨てるので、16 回の読み取りごと省く
     }
     // 頂点カラー: R が黒いほど影になりやすく、G で境界を手前・奥へ(灰=そのまま)
     lambert *= lerp(1.0h, input.softFxColor.z, _VertexColorShadow);
@@ -960,6 +1191,8 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
             lambert = lerp(lambert, min(lambert, saturate(_Shade1Edge - _Shade1Soft - 0.02h)), skirtS * (half)_GalaxySkirtShadow.z * _SkirtShadowReceive);
         }
     }
+    // 裏面(髪の内側・スカートの裏地): 裏返した法線は光を向くことが多く、表と同じ明るさになるので、影1の側へ
+    lambert = lerp(lambert, min(lambert, saturate(_Shade1Edge - _Shade1Soft - 0.02h)), backFace * _BackFaceShade);
     if (_HAIR_SHADOW)
     {
         // 髪の影: 影1の境界より確実に暗い所まで下げる
@@ -976,20 +1209,28 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     lambert = saturate(lambert + (SAMPLE_TEXTURE2D(_ShadowBiasMask, sampler_linear_repeat, input.uv).r - 0.5h) * _ShadowBiasStrength);
     half strength = SAMPLE_TEXTURE2D(_ShadeAmountMap, sampler_linear_repeat, input.uv).r * (1.0h - _GalaxyShadeFade); // 影の濃さマスク
     // パック型マスク: G で影の出やすさ(灰=そのまま)。R・B はハイライトで使う
-    half4 ilm = _UseIlm > 0.5h ? SAMPLE_TEXTURE2D(_IlmTex, sampler_linear_repeat, input.uv) : half4(1, 0.5h, 1, 0);
+    half4 ilm = half4(1, 0.5h, 1, 0);
+    UNITY_BRANCH if (_UseIlm > 0.5h) ilm = SAMPLE_TEXTURE2D(_IlmTex, sampler_linear_repeat, input.uv); // 三項演算子だと、使わないマテリアルでも読む
     lambert = saturate(lambert + (ilm.g - 0.5h) * _IlmShadowBias * 2.0h);
     // 髪の陰影マップ (HM): G で束ごとの影を光の当たり具合に足す(中立点より暗い所は影へ、明るい所は光へ)。R は天使の輪の範囲(下の異方性で使う)
     half hairMapR = 1.0h;
     if (_HairMapOn > 0.5h)
     {
         half4 hairMap = SAMPLE_TEXTURE2D(_HairMap, sampler_linear_repeat, input.uv);
+        if (_HairLookRealism >= 0.0h) hairMap.g *= 1.0h - saturate(input.uv2.w);
         lambert = saturate(lambert + (hairMap.g - _HairMapNeutral) * _HairMapStrength);
         hairMapR = hairMap.r;
         albedo.rgb *= lerp(1.0h, hairMap.b, _HairMapStrandColor);
     }
     float rampRowV = GalaxyRampRowV(input.uv); // 部位ごとのランプの段(影・ハイライトのランプ共通)
     // 影色テクスチャ: 手で塗った影の色(暗くした地の色ではなく、色味を変えた影)。無ければ地の色
-    half3 shadeBase = _ShadeMapOn > 0.5h ? SAMPLE_TEXTURE2D(_ShadeMap, sampler_linear_repeat, input.uv).rgb : albedo.rgb;
+    half3 shadeBase = albedo.rgb;
+    if (_ShadeMapOn > 0.5h)
+    {
+        shadeBase = SAMPLE_TEXTURE2D(_ShadeMap, sampler_linear_repeat, input.uv).rgb;
+        if (_COLORADJUST) shadeBase = GalaxyColorAdjust(shadeBase); // 地の色と一緒に色を変える(影だけ元の色に残らない)
+        shadeBase = lerp(shadeBase, _BackFaceColor.rgb, backFace * _BackFaceColor.a);
+    }
     half lit1;
     half3 color = GalaxyToonShade(albedo.rgb, shadeBase, lambert, strength, rampRowV, lit1);
     // 明部の中に面の丸みを残す。影マスク・SDF は段の形だけを決め、描いた落ち影に二重の陰影を足さない。
@@ -1004,19 +1245,22 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         float angle = radians(_MangaAngle);
         float2 dir = float2(cos(angle), sin(angle));
         float2 pixel = input.positionCS.xy;
-        half darkness = saturate(1.0h - lit1);
+        float2 rotated = float2(dot(pixel, dir), dot(pixel, float2(-dir.y, dir.x))) / _MangaSpacing;
+        // 影の境目の近くは淡く(斜線 1 方向・小さい点)、深い影ほど濃く(交差・大きい点)。影 1 の中は lit1 がどこも 0 なので、それだけでは段が付かない
+        half darkness = saturate(1.0h - lit1) * lerp(1.0h, 0.45h, saturate(lambert / max(_Shade1Edge, 1e-3h)));
         half ink;
         if (_MangaStyle < 1.5h)
         {
-            half line1 = step(frac(dot(pixel, dir) / _MangaSpacing), _MangaWidth);
-            half line2 = step(frac(dot(pixel, float2(-dir.y, dir.x)) / _MangaSpacing), _MangaWidth);
-            ink = max(line1 * step(0.15h, darkness), line2 * step(0.65h, darkness));
+            half darkWidth = max(fwidth(darkness), 1e-3h);
+            half line1 = GalaxyHatchCoverage(rotated.x, _MangaWidth, 1.0 / _MangaSpacing) * saturate((darkness - 0.15h) / darkWidth + 0.5h);
+            half line2 = GalaxyHatchCoverage(rotated.y, _MangaWidth, 1.0 / _MangaSpacing) * saturate((darkness - 0.65h) / darkWidth + 0.5h);
+            ink = max(line1, line2);
         }
         else
         {
-            float2 rotated = float2(dot(pixel, dir), dot(pixel, float2(-dir.y, dir.x))) / _MangaSpacing;
-            half radius = sqrt(darkness) * 0.62h;
-            ink = step(length(frac(rotated) - 0.5), radius);
+            // 点の縁を 1 画素ぶんなめらかに。1 画素より小さい点は、面積の分だけ薄く
+            half radius = sqrt(darkness) * 0.62h * _MangaSpacing; // 画素
+            ink = saturate(radius - length(frac(rotated) - 0.5) * _MangaSpacing + 0.5) * saturate(radius * 2.0h);
         }
 
         // 影の所は、線・点だけ影の色、ほかは地の色（明るい所はそのまま）
@@ -1040,10 +1284,8 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     if (_ShadowPattern > 0.001h)
     {
         half darkness = saturate(1.0h - lit1);
-        float stripe = frac(dot(input.positionOS, float3(0.7071, 0.7071, 0.0)) * _ShadowPatternDensity);
-        half widthNow = _ShadowPatternWidth * darkness;
-        half aa = (half)max(fwidth(stripe), 1e-4);
-        half ink = smoothstep(widthNow + aa, widthNow - aa, (half)stripe) * step(0.02h, darkness);
+        float stripe = dot(GalaxyMetersOS(input.positionOS), float3(0.7071, 0.7071, 0.0)) * _ShadowPatternDensity;
+        half ink = GalaxyHatchCoverage(stripe, _ShadowPatternWidth * darkness, max(fwidth(stripe), 1e-3)) * step(0.02h, darkness);
         color = lerp(color, color * _ShadowPatternColor.rgb, ink * _ShadowPattern);
     }
     // カメラからの補助光: 影の側の、カメラを向いた面だけ(明暗の形は残す)
@@ -1086,13 +1328,12 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         color *= 1.0h - metallic * 0.75h;
     }
 
-    // 追加ライト(点光源・スポット)。きらめき(addGloss)は濡れのつやで使う
-    half3 addGloss = 0;
+    // 追加ライト(点光源・スポット)。きらめき・ハイライトは、下のそれぞれの段で足す
+    GalaxyAddLights addLights = (GalaxyAddLights)0;
     if (_ADDLIGHT)
     {
-        half3 addDiffuse;
-        GalaxyToonAdditionalLights(input.positionWS, normal, viewDir, input.positionCS, addDiffuse, addGloss);
-        color += albedo.rgb * addDiffuse;
+        addLights = GalaxyToonAdditionalLights(input.positionWS, normal, viewDir, input.positionCS, smoothness, rampRowV);
+        color += albedo.rgb * addLights.diffuse;
     }
     // 追加ライトを足しても上限を超えない(いちばん明るい成分で比べて全体を下げ、光の色味を残す。成分ごとに切ると、補助光があるだけで主光源の色が消える)。透過光・光沢・リムはこの後に足す
     color *= min(1.0h, max(max(albedo.r, albedo.g), albedo.b) * GALAXY_LIGHT_CEILING / max(max(max(color.r, color.g), color.b), 1e-4h));
@@ -1105,25 +1346,13 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     half3 halfDir = normalize(lightDir + viewDir);
     half nh = saturate(dot(normal, halfDir));
     half3 normalVS = mul((float3x3)UNITY_MATRIX_V, normal); // ビュー空間の法線(深度リム・マットキャップ・屈折)
+    // 縁の光・縁の影に使う、面と視線の向きの近さ。顔の平らな法線は影の形のためのものなので、元の面も斜めのときだけ縁とみなす(横顔で、顔じゅうが光らない)
+    half edgeFacing = abs(dot(normal, viewDir));
+    if (_FACE) edgeFacing = max(edgeFacing, abs(dot(geomNormal, viewDir)));
 
     if (_SPECULAR)
     {
-        // ハイライト(段のついた光沢。髪・瞳・金属・革など)。
-        // マスク(_SpecularMask)で金具や革だけ光らせ、_SpecularShadowMask を下げると影の中でも金属や革が鈍く光る(トゥーンと PBR の中間の表現)
-        half specMask = _SpecularColor.a * SAMPLE_TEXTURE2D(_SpecularMask, sampler_linear_repeat, input.uv).r * lerp(1.0h, lit1, _SpecularShadowMask) * ilm.r * ilm.b;
-        if (_SpecularRampOn > 0.5h)
-        {
-            // ランプで光の形と色を決める: 光の外側(0)→中心(1)の位置でランプを引く(段・縞・色の移り変わりを絵で作れる)
-            half u = saturate((nh - (1.0h - _SpecularSize)) / max(_SpecularSize, 1e-3h));
-            half3 specRamp = SAMPLE_TEXTURE2D(_SpecularRampTex, sampler_linear_clamp, float2(u, rampRowV)).rgb;
-            color += specRamp * _SpecularColor.rgb * lightColor * specMask;
-        }
-        else
-        {
-            // チラつきを抑える: 画素あたりの nh の変化だけ境界をぼかす(遠い・細かい所で点滅しない)
-            half spec = GalaxyTooning(nh, 1.0h - _SpecularSize, _SpecularSoft + fwidth(nh) * _SpecularAA) * specMask;
-            color += _SpecularColor.rgb * lightColor * spec;
-        }
+        GalaxyApplySpecular(color, input, nh, lit1, lightColor, ilm, rampRowV, addLights.specular);
     }
     if (_SHEER)
     {
@@ -1148,45 +1377,17 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     {
         // 逆光ライト: 光がカメラの反対側(キャラの後ろ)にあるとき、縁が光る
         half directivity = pow(saturate(-dot(viewDir, lightDir) * 0.5h + 0.5h), _BackLightFocus);
-        half ln = dot(normalize(-viewDir * _BackLightViewMix + lightDir), normal) * 0.5h + 0.5h;
-        half back = GalaxyTooning(ln, _BackLightEdge, _BackLightSoft) * directivity * _BackLightTint.a;
+        half3 throughDir = normalize(-viewDir * _BackLightViewMix + lightDir);
+        half ln = dot(throughDir, normal);
+        if (_FACE) ln = min(ln, dot(throughDir, geomNormal));
+        ln = ln * 0.5h + 0.5h;
+        half back = GalaxyTooning(ln, _BackLightEdge, _BackLightSoft) * directivity * _BackLightTint.a * SAMPLE_TEXTURE2D(_EdgeMask, sampler_linear_repeat, input.uv).r;
         color += _BackLightTint.rgb * lerp(half3(1, 1, 1), albedo.rgb, _BackLightAlbedoMix) * lightColor * back;
     }
 
     if (_GLOSSY)
     {
-        // つやのハイライト: つやつやなほど小さく鋭く、強く
-        half3 specTint = lerp(half3(1, 1, 1), albedo.rgb, metallic);
-        half animeGloss = 1.0h;
-        if (_ANIME)
-        {
-            animeGloss = 1.0h - _AnimeNoGloss; // アニメ塗り: 写実的なつや・映り込みを消す
-        }
-        half glossSpec = GalaxyTooning(nh, 1.0h - lerp(0.3h, 0.004h, smoothness), 0.01h + 0.05h * (1.0h - smoothness)) * smoothness * smoothness;
-        color += specTint * lightColor * glossSpec * lerp(0.4h, 1.0h, lit1) * animeGloss;
-        // 映り込み(反射プローブ)を段階に分けてトゥーンらしくする
-        half3 reflectDir = reflect(-viewDir, normal);
-        half3 refl = GlossyEnvironmentReflection(reflectDir, input.positionWS, 1.0h - smoothness, 1.0h, GetNormalizedScreenSpaceUV(input.positionCS));
-        if (_ReflectionSteps > 0.5h) refl = floor(refl * _ReflectionSteps + 0.5h) / _ReflectionSteps;
-        half fresnel = lerp(0.04h, 1.0h, metallic) + (1.0h - metallic) * pow(1.0h - saturate(dot(normal, viewDir)), 5.0h) * smoothness;
-        color += refl * specTint * fresnel * _ReflectionStrength * animeGloss * max(0.0, 1.0 + _GalaxyBakedLightOffset); // 映り込みも焼いた光なので一緒に明るさを変える
-        // クリアコート(二層塗装・エナメルの透明ニス層): 下地の色や金属感・アニメ塗りのツヤ消し(_AnimeNoGloss)に関わらず、明示的に設定されたら表面の鋭いハイライトとフレネル反射を乗せる
-        if (_ClearCoat > 0.001h)
-        {
-            half ccSmooth = _ClearCoatSmoothness;
-            half ccSpec = GalaxyTooning(nh, 1.0h - lerp(0.15h, 0.003h, ccSmooth), 0.008h + 0.03h * (1.0h - ccSmooth)) * ccSmooth;
-            half ccFresnel = 0.04h + 0.96h * pow(1.0h - saturate(dot(normal, viewDir)), 5.0h) * ccSmooth;
-            half3 ccRefl = GlossyEnvironmentReflection(reflectDir, input.positionWS, 1.0h - ccSmooth, 1.0h, GetNormalizedScreenSpaceUV(input.positionCS));
-            if (_ReflectionSteps > 0.5h) ccRefl = floor(ccRefl * _ReflectionSteps + 0.5h) / _ReflectionSteps;
-            color += (lightColor * ccSpec * lerp(0.25h, 1.0h, lit1) + ccRefl * ccFresnel * _ReflectionStrength) * _ClearCoat;
-        }
-        // ベルベット・起毛布(逆フレネル毛羽立ち): 輪郭に向かって布の表面が柔らかく白み、高級なフェルト・ベルベット・ピーチスキン感を出す
-        if (_VelvetColor.a > 0.001h)
-        {
-            half velvetRim = pow(1.0h - saturate(dot(normal, viewDir)), _VelvetPower);
-            half velvetLit = lerp(0.35h, 1.0h, lit1);
-            color += lerp(albedo.rgb, _VelvetColor.rgb, 0.7h) * lightColor * (velvetRim * _VelvetColor.a * velvetLit);
-        }
+        GalaxyApplyGloss(color, input, albedo, normal, viewDir, nh, lit1, lightColor, metallic, smoothness, addLights.shine);
     }
 
     if (_NORMALMAP2 && _Bump2Emboss > 0.001h)
@@ -1211,7 +1412,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         half fxSpec = GalaxyTooning(nh, 0.985h, 0.03h) * fresnel;
         half fxEdge = pow(fxNdv, 4.0h);
         color += lightColor * fx.gloss * (fxSpec * lerp(0.3h, 1.0h, lit1) + fxEdge * 0.35h);
-        color += fx.gloss * addGloss * fresnel; // 照明(点光源・スポット)でも、しずく・濡れた面がきらめく
+        color += fx.gloss * addLights.gloss * fresnel; // 照明(点光源・スポット)でも、しずく・濡れた面がきらめく
         // しずくを立体に見せる(アニメのしずくの描き方): 下の縁は暗く、下側の中は光が集まって明るく、左上に白い光の点
         color *= 1.0h - fx.dropRim * 0.45h;
         color += lightColor * fx.dropCaustic * 0.35h;
@@ -1221,59 +1422,14 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
 
     if (_RIMLIGHT)
     {
-        // リムライト(縁の光)。影の側では弱める
-        half rim = pow(saturate(1.0h - abs(dot(normal, viewDir))), _RimFalloff);
-        rim = GalaxyTooning(rim, _RimEdge, _RimSoft);
-        if (_DEPTH_RIM)
-        {
-            // 深度リム: 法線の向きへ少しずらした画面の深度が、自分より十分奥なら「輪郭のすぐ内側」として光らせる(シルエットだけが光る)
-            float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
-            float selfDepth = LinearEyeDepth(input.positionCS.z, _ZBufferParams);
-            // 幅は cm(ワールド)。透視投影で画面上の UV のずれに直す。
-            // 絶対値: テクスチャ描画で投影が上下反転しても(画面 UV 側で補正済み)向きを変えない
-            float2 offset = normalVS.xy * (_RimDepthWidth * 0.01 / max(selfDepth, 0.1)) * abs(float2(UNITY_MATRIX_P._m00, UNITY_MATRIX_P._m11)) * 0.5;
-            float sceneDepth = LinearEyeDepth(SampleSceneDepth(screenUV + offset), _ZBufferParams);
-            if (_RimDepthSoft > 0.001h)
-            {
-                // やわらかい深度リム: 3 か所(0.6・1・1.4 倍のずらし)で読み、しきい値のまわりをなめらかに
-                float soft = max(_RimDepthSoft * _RimDepthThreshold, 1e-4);
-                float d0 = sceneDepth - selfDepth;
-                float d1 = LinearEyeDepth(SampleSceneDepth(screenUV + offset * 0.6), _ZBufferParams) - selfDepth;
-                float d2 = LinearEyeDepth(SampleSceneDepth(screenUV + offset * 1.4), _ZBufferParams) - selfDepth;
-                rim *= (smoothstep(_RimDepthThreshold - soft, _RimDepthThreshold + soft, d0) +
-                        smoothstep(_RimDepthThreshold - soft, _RimDepthThreshold + soft, d1) +
-                        smoothstep(_RimDepthThreshold - soft, _RimDepthThreshold + soft, d2)) / 3.0;
-            }
-            else
-            {
-                rim *= step(_RimDepthThreshold, sceneDepth - selfDepth);
-            }
-            // 前髪側(半透明で後から描く)は画面の深度に自分が入っていないので、どこでも輪郭と判定されて光る。深度リムは使わない
-            if (_BangFadeMode > 1.5h) rim = 0.0h;
-        }
-        // ライト方向への絞り(_RimLightAlign)と、反対側(影側)の環境色リム(_RimOppositeColor)
-        half ndl01 = saturate(dot(normal, lightDir) * 0.5h + 0.5h);
-        half alignFactor = _RimLightAlign >= 0.0h ? lerp(1.0h, ndl01, _RimLightAlign) : lerp(1.0h, 1.0h - ndl01, -_RimLightAlign);
-        float rimDirLen = length(_RimScreenDir.xy);
-        if (rimDirLen > 1e-3)
-        {
-            float2 rimN = normalVS.xy / max(length(normalVS.xy), 1e-4);
-            alignFactor *= lerp(1.0h, (half)smoothstep(-0.2, 0.6, dot(rimN, _RimScreenDir.xy / rimDirLen)), (half)saturate(rimDirLen));
-        }
-        half mainRim = rim * _RimColor.a * lerp(1.0h, lit1, _RimShadeFade) * alignFactor * (1.0h + GalaxyAudioLevel() * _AudioRim) * GalaxyVolumeRim();
-        color += _RimColor.rgb * GalaxyIlmLut(input.uv, 1).rgb * GalaxyVolumeRimTint() * lightColor * mainRim;
-        if (_RimOppositeColor.a > 0.001h)
-        {
-            half oppRim = rim * _RimOppositeColor.a * (1.0h - ndl01);
-            color += _RimOppositeColor.rgb * lightColor * oppRim;
-        }
+        GalaxyApplyRim(color, input, normal, normalVS, edgeFacing, lightDir, lightColor, lit1);
     }
 
     // 後ろからの光: 光の来る側の輪郭だけを、くっきりした細い帯で明るくする(アニメの逆光の縁。リムの設定が無いマテリアルにも効く)
     if (_GalaxyBackLightColor.a > 0.001h)
     {
         half3 backDir = (half3)normalize(_GalaxyBackLightDir.xyz + float3(0, 1e-5, 0));
-        half edge = pow(saturate(1.0h - abs(dot(normal, viewDir))), 1.5h) * saturate(dot(normal, backDir) + 0.2h);
+        half edge = pow(saturate(1.0h - edgeFacing), 1.5h) * saturate(dot(normal, backDir) + 0.2h);
         half band = smoothstep(0.3h, 0.36h, edge);
         if (_CONTACT_SHADOW && band > 0.001h) band *= GalaxyBackLightSilhouette(input.positionWS, normal);
         color += lerp(half3(1, 1, 1), albedo.rgb, 0.5h) * _GalaxyBackLightColor.rgb * (_GalaxyBackLightColor.a * band);
@@ -1282,9 +1438,9 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     // リムシェード: 輪郭の内側を掛け算で暗く・色味を変えて締める(加算のリムとは別)
     if (_RimDarkTint.a > 0.001h)
     {
-        half f = pow(saturate(1.0h - abs(dot(normal, viewDir))), _RimShadePower);
+        half f = pow(saturate(1.0h - edgeFacing), _RimShadePower);
         f = GalaxyTooning(f, _RimDarkEdge, _RimDarkSoft);
-        color = lerp(color, color * _RimDarkTint.rgb, f * _RimDarkTint.a);
+        color = lerp(color, color * _RimDarkTint.rgb, f * _RimDarkTint.a * SAMPLE_TEXTURE2D(_EdgeMask, sampler_linear_repeat, input.uv).g);
     }
 
     // 虹色の薄膜: 見る角度で色相が回る(シャボン・油膜・玉虫)。縁ほど強い
@@ -1292,7 +1448,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     {
         half nv = saturate(dot(normal, viewDir));
         half hue = frac(nv * _IridescenceScale + _IridescenceShift);
-        color += GalaxyHsvToRgb(half3(hue, 0.65h, 1.0h)) * lightColor * (_IridescenceStrength * pow(1.0h - nv, 1.5h));
+        color += GalaxyHsvToRgb(half3(hue, 0.65h, 1.0h)) * lightColor * (_IridescenceStrength * pow(1.0h - nv, 1.5h) * SAMPLE_TEXTURE2D(_EdgeMask, sampler_linear_repeat, input.uv).b);
     }
 
     // マットキャップ: ビュー空間の法線で球テクスチャを引く
@@ -1302,7 +1458,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         // 歪みの補正: 視線の向きを基準に法線を組み直す(画面の端でも反射がゆがまない)
         float3 eyeVS = normalize(mul((float3x3)UNITY_MATRIX_V, -viewDir));
         float3 bx = normalize(float3(-eyeVS.z, 0, eyeVS.x));
-        float3 by = cross(eyeVS, bx);
+        float3 by = cross(bx, eyeVS); // 上向き(逆の順だと、マットキャップの上下が反対になる)
         matCapUV = float2(dot(bx, normalVS), dot(by, normalVS)) * 0.5 + 0.5;
     }
     if (_MatCapNoRoll > 0.5h)
@@ -1323,7 +1479,10 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     {
         half3 matCap2 = SAMPLE_TEXTURE2D(_MatCap2Tex, sampler_linear_clamp, matCapUV).rgb * _MatCap2Color.rgb;
         half mask2 = _MatCap2Color.a * SAMPLE_TEXTURE2D(_MatCap2Mask, sampler_linear_repeat, input.uv).r * lerp(1.0h, lit1, _MatCap2ShadowMask);
-        color = _MatCap2Blend < 0.5h ? color + matCap2 * lightColor * mask2 : lerp(color, color * matCap2, mask2); // 加算 / 乗算
+        if (_MatCap2Blend < 0.5h) color += matCap2 * lightColor * mask2;                                            // 加算
+        else if (_MatCap2Blend < 1.5h) color = lerp(color, color * matCap2, mask2);                                  // 乗算
+        else if (_MatCap2Blend < 2.5h) color += matCap2 * lightColor * mask2 * (1.0h - saturate(color));             // スクリーン(白飛びしない)
+        else color = lerp(color, matCap2 * lightColor, mask2);                                                       // 置き換え
     }
 
     // ==== 7. 仕上げ ====
@@ -1356,7 +1515,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     // 鼻線: 横顔のときだけ、鼻筋の線を出す(正面では消える)
     if (_NoseLineColor.a > 0.001h)
     {
-        half side = 1.0h - abs(dot(faceForward, viewDir));
+        half side = GalaxyFaceSide(faceForward, viewDir);
         half noseMask = SAMPLE_TEXTURE2D(_NoseLineMask, sampler_linear_repeat, input.uv).r;
         color = lerp(color, _NoseLineColor.rgb * lightColor, noseMask * smoothstep(_NoseLineSide, _NoseLineSide + 0.15h, side) * _NoseLineColor.a);
     }
@@ -1376,10 +1535,11 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         // 屈折(半透明): 後ろの景色を法線でずらして引き、地の色で染めて混ぜる。RGB をずらして虹色ににじませる
         float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
         float2 offset = normalVS.xy * _RefractionStrength * 0.08;
+        float surfaceDepth = GalaxyEyeDepth(input.positionCS.z);
         half3 behind;
-        behind.r = SampleSceneColor(screenUV + offset * (1.0 + _RefractionDispersion)).r;
-        behind.g = SampleSceneColor(screenUV + offset).g;
-        behind.b = SampleSceneColor(screenUV + offset * (1.0 - _RefractionDispersion)).b;
+        behind.r = GalaxyRefractedColor(screenUV, offset * (1.0 + _RefractionDispersion), surfaceDepth).r;
+        behind.g = GalaxyRefractedColor(screenUV, offset, surfaceDepth).g;
+        behind.b = GalaxyRefractedColor(screenUV, offset * (1.0 - _RefractionDispersion), surfaceDepth).b;
         return half4(lerp(behind * albedo.rgb, color, albedo.a), 1.0h);
     }
     }

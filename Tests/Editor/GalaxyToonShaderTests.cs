@@ -6,6 +6,7 @@ using GalaxyToon;
 using GalaxyToon.Editor;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -32,13 +33,33 @@ namespace GalaxyToon.Tests
         [TestCase("GalaxyShader/Toon")]
         [TestCase("GalaxyShader/ToonFur")]
         [TestCase("Hidden/GalaxyToon/Screen")]
+        [TestCase("Hidden/GalaxyToon/AnimeLines")]
         public void Shader_CompilesWithoutErrors(string name)
         {
             var shader = Shader.Find(name);
             Assert.IsNotNull(shader, name);
-            var errors = ShaderUtil.GetShaderMessages(shader).Where(m => m.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error).Select(m => m.message + " @" + m.file + ":" + m.line).ToList();
+            var errors = ShaderUtil.GetShaderMessages(shader).Where(m => m.severity == ShaderCompilerMessageSeverity.Error).Select(m => m.message + " @" + m.file + ":" + m.line).ToList();
             Assert.IsEmpty(errors, string.Join("\n", errors));
             Assert.IsFalse(ShaderUtil.ShaderHasError(shader), name);
+        }
+
+        /// <summary>エディターの画面には出ない組み合わせ（PC の VR のシングルパス、Quest などの Android）も、全パスがコンパイルできる。本体は 1 つに 1 分ほどかかる。</summary>
+        [TestCase(ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64, "STEREO_INSTANCING_ON")]
+        [TestCase(ShaderCompilerPlatform.Vulkan, BuildTarget.Android, "STEREO_MULTIVIEW_ON")]
+        public void AllPasses_CompileForVrAndMobile(ShaderCompilerPlatform platform, BuildTarget target, string stereo)
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildPipeline.GetBuildTargetGroup(target), target) || (platform == ShaderCompilerPlatform.D3D && Application.platform != RuntimePlatform.WindowsEditor))
+                Assert.Ignore($"{target} 用にコンパイルできない環境");
+            foreach (string name in new[] { ToonShaderName, "GalaxyShader/ToonFur" })
+            {
+                ShaderData.Subshader sub = ShaderUtil.GetShaderData(Shader.Find(name)).GetSubshader(0);
+                for (int i = 0; i < sub.PassCount; i++)
+                    foreach (ShaderType type in new[] { ShaderType.Vertex, ShaderType.Fragment })
+                    {
+                        ShaderData.VariantCompileInfo info = sub.GetPass(i).CompileVariant(type, new[] { stereo, "_MAIN_LIGHT_SHADOWS_CASCADE" }, platform, target);
+                        Assert.IsTrue(info.Success, $"{name} {sub.GetPass(i).Name} {type}\n" + string.Join("\n", info.Messages.Select(m => m.message)));
+                    }
+            }
         }
 
         // ---- マテリアルの値の宣言
@@ -187,6 +208,54 @@ namespace GalaxyToon.Tests
             Assert.Greater(Sample(Texture2D.blackTexture).r, Sample(Texture2D.whiteTexture).r + 0.15f);
         }
 
+        /// <summary>裏面の色は、裏から見えた面だけに出る。</summary>
+        [Test]
+        public void BackFaceColor_AppearsOnlyOnBackFaces()
+        {
+            Color Sample(CullMode cull) => RenderSphere(0, "", m =>
+            {
+                m.SetFloat("_Cull", (float)cull);
+                m.SetFloat("_LightFloor", 1f);
+                m.SetColor("_BackFaceColor", Color.red);
+            });
+            Color back = Sample(CullMode.Front), front = Sample(CullMode.Back);
+            Assert.Greater(back.r - back.g, 0.4f, "裏: " + back);
+            Assert.Less(front.r - front.g, 0.1f, "表: " + front);
+        }
+
+        /// <summary>マットキャップの歪みを補正しても、画像の上が球の上に出る(上下が反対にならない)。</summary>
+        [TestCase(0f)]
+        [TestCase(1f)]
+        public void MatCap_TopOfImageIsAtTopOfSphere(float viewFix)
+        {
+            var matCap = new Texture2D(1, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            matCap.SetPixels(new[] { Color.black, Color.white }); // 下が黒、上が白
+            matCap.Apply();
+            try
+            {
+                Color Sample(int y) => RenderSphere(0, "_MATCAP", m =>
+                {
+                    m.SetColor("_BaseColor", new Color(0.3f, 0.3f, 0.3f));
+                    m.SetFloat("_LightFloor", 1f);
+                    m.SetTexture("_MatCapTex", matCap);
+                    m.SetFloat("_MatCapViewFix", viewFix);
+                }, y);
+                Assert.Greater(Sample(37).g, Sample(27).g + 0.2f); // 球の半径は約 9 画素
+            }
+            finally
+            {
+                Object.DestroyImmediate(matCap);
+            }
+        }
+
+        /// <summary>URP のビルドの仕分け(ShaderStripTool.StripMultiCompile)は動的分岐を考えていない。これらを dynamic_branch にすると、エディターでは描けるのに、ビルドしたアプリでは本体が消える。</summary>
+        [TestCase("GalaxyToon.shader")]
+        [TestCase("GalaxyToonFur.shader")]
+        public void KeywordsStrippedByUrp_AreNotDynamicBranches(string file)
+        {
+            StringAssert.DoesNotMatch(@"#pragma\s+dynamic_branch\w*[^\r\n/]*(_REFLECTION_PROBE_|_LIGHT_LAYERS)", Read(file));
+        }
+
         /// <summary>いくつかのキーワードの組み合わせで球を描き、エラーが出ず、エラーのシェーダー（マゼンタ）にならず、色が NaN にならない。</summary>
         [TestCase(0, "")]
         [TestCase(1, "")]
@@ -199,7 +268,7 @@ namespace GalaxyToon.Tests
         public void Render_SphereProducesValidPixels(int renderMode, string keywords)
             => RenderSphere(renderMode, keywords);
 
-        private static Color RenderSphere(int renderMode, string keywords, System.Action<Material> configure = null)
+        private static Color RenderSphere(int renderMode, string keywords, System.Action<Material> configure = null, int y = 32)
         {
             var material = new Material(Shader.Find(ToonShaderName));
             var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -235,7 +304,7 @@ namespace GalaxyToon.Tests
                 Assert.IsFalse(float.IsNaN(center.r) || float.IsNaN(center.g) || float.IsNaN(center.b), "NaN");
                 Assert.IsFalse(center.r > 0.9f && center.g < 0.1f && center.b > 0.9f, "エラーのシェーダー（マゼンタ）: " + center);
                 Assert.Greater(center.r + center.g + center.b, 0.02f, "何も描かれていない: " + center);
-                return center;
+                return readback.GetPixel(32, y);
             }
             finally
             {

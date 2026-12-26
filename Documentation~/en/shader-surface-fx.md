@@ -22,6 +22,7 @@ The **Wet / Sweat / Liquid / Dirt** section of `GalaxyShader/Toon`. Sweat drople
 | Use Wet / Sweat / Liquid | When ON, every feature in this section is enabled. Materials with it OFF do not change even if `GalaxyToonEffects` changes the amounts |
 | Effect Mask | Mask of where effects appear. R = wet, G = sweat, B = liquid, A = foam (white = appears) |
 | Droplet / Streak Bump | Bump strength of sweat droplets, liquid streaks, foam, and ripples. Highlights follow the droplet shapes |
+| Stick Dirt, Rust and Soak Patterns to UV | Turn on for skinned characters so the pattern does not slide when the body moves. Densities become per UV unit instead of per meter, and the pattern does not line up across UV seams |
 
 Each effect has an **amount** and a **receive strength**.
 

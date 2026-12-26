@@ -38,6 +38,14 @@ Setting names are written as they appear when the Inspector language is set to *
 
 ## Changes in 1.0.4
 
+**New properties**
+
+- **Back Face Color / Shade the Back Faces**: give the lining of a cape or skirt its own color, or push it to the shadow side → [Basic, Lighting, Shadow](shader-basic.md)
+- **Bumps in the Shadow Border**: keep the shadow shape smooth while normal maps still affect highlights → [Basic, Lighting, Shadow](shader-basic.md)
+- **Edge Light Mask**, and **Screen / Replace** for the second MatCap → [Highlight, Rim, Emission](shader-highlight.md)
+- **Dirt, rust, and soak patterns on UV**: the pattern stays on the body of a skinned character → [Wet, Sweat, Liquid, Dirt](shader-surface-fx.md)
+- **Highlights from additional lights**, and support for URP **Rendering Layers / Light Cookies** (fur too) → [Basic, Lighting, Shadow](shader-basic.md)
+- **Fur**: receives the character shadow, Volume, back light, additional lights, and cast shadows like the body does → [Fur](shader-fur.md)
 - **Rust**: procedural rust that spreads in patches, without textures. Areas covered by rust or dirt lose metallic reflection and gloss → [Wet, Sweat, Liquid, Dirt](shader-surface-fx.md)
 - **Metal and vehicle presets**: Polished Metal, Car Paint, Ship Hull, Aircraft Skin, Rusted Metal, Dirty Metal, Rust → [Presets](presets.md)
 - **Character surface presets**: including Dark Armor, Realistic Skin, and Realistic Hair → [Presets](presets.md)
@@ -49,8 +57,54 @@ Setting names are written as they appear when the Inspector language is set to *
 - **Galaxy Toon Anime Lines / Galaxy Toon Scene Look** → [Screen Effects, Audio, Volume](rendering.md)
 - **Export and Build Lighting JSON / Create a GalaxyToon Prefab from a VRM** → [Editor Tools](editor-tools.md)
 - **Galaxy Toon Effects**: can drive blush lines and face gloom
-- **Rendering fixes**: light color turning white at the brightness cap, the SDF face shadow vanishing under light from above, jagged character shadows on the cheek, grainy contact shadow borders, outline width with orthographic cameras, a line at the edge of see-through bangs
+
+**Rendering fixes** (existing materials may look different)
+
+- Materials that receive additional lights and use a highlight or gloss (including the environment and metal presets) now also show highlights from point and spot lights
+- Scenes that use Rendering Layers / Light Cookies: lights excluded by layer no longer reach the character, and cookie patterns now appear on it
+- "Additional Light Max Brightness" no longer shifts bright colored lights toward yellow or white
+- Stepped reflections and baked light no longer show green or purple bands that are not in the source
+- Manga hatching, halftone, and shadow patterns: no more stair-stepping or moiré, and deeper shadows get denser ink
+- Outlines now follow the body's light color, color adjustment, Volume, and glowing dissolve edge
+- Face: rim and back light no longer cover the whole face in profile, and the nose line no longer appears just from looking down
+- "MatCap View Fix" no longer flips the MatCap upside down
+- Rain drops, sweat, scratches, rust, glitter, fur, and starry sky no longer shimmer at a distance. Rain running down walls no longer breaks up far from the world origin
+- Starry sky: stars now drift as the camera turns, deeper layers more (the star layout also changes; at Starry Parallax 0 they do not drift)
+- Shade Color Map: color adjustment (hue, saturation, brightness, gamma) now also applies to the shadow color
+- Eye caustic: follows the character light when one is placed, and no longer jumps sides when the light is near the camera
+- Fur: light above "Max Brightness" keeps its color instead of turning white (same as the body)
+- "Per meter" patterns (dirt, rust, shadow pattern, and so on) keep the stated density on scaled objects
+- Refraction no longer picks up the color of objects in front of the glass
+- Foam: removed the single stray bubble that stayed where there is no foam
+- Fixed depth-based effects and screen effects with orthographic cameras and single-pass VR
+- Fixed the body, outline, shadow, and other passes failing to compile in Android and Quest builds
+- light color turning white at the brightness cap, the SDF face shadow vanishing under light from above, jagged character shadows on the cheek, grainy contact shadow borders, outline width with orthographic cameras, a line at the edge of see-through bangs
 - **Character shadow**: defaults changed to resolution 4096 and softness 4
+
+**Behavior fixes**
+
+- See-Through Bangs: removing the component no longer loses the hair material; the original is put back
+- See-Through Bangs: swapping the hair material on the same mesh now updates the see-through bangs
+- See-Through Bangs: rebuilding the hair no longer piles up unused materials
+- **Galaxy Teleport**: an outfit swap with an empty Outgoing list no longer makes the new outfit vanish too
+- **Galaxy Teleport**: stopping or replaying midway no longer leaves sparks emitting
+- **Galaxy Teleport**: stopping midway no longer leaves parts with non-GalaxyToon materials hidden
+- **Galaxy Toon Light**: when its Target character is destroyed, the light no longer falls on every character. A disabled light stays off when you edit it in the Inspector
+- **Galaxy Toon Scene Look**: enabling a new one before removing the old one now keeps the new values
+- **Outfit changes**: clothes, hair and faces added or swapped later now get wetness, sweat and blush (**Galaxy Toon Effects**), hair sway and the face direction within one second
+- **Galaxy Toon Effects**: switching `overrideMaterials` during play now takes effect at once
+- **Galaxy Toon Hair Sway**: turning it off puts the hair back in place
+- See-Through Bangs with hair sway: the bangs and their roots no longer drift apart by one frame
+- **Galaxy Toon Fur**: a per-character light (Target) now lights the fur too, and teleporting no longer stretches the fur
+- **Galaxy Tears**: swapping the face no longer throws errors, and characters without eye bones no longer log a warning every frame
+- **Galaxy Sticky Strings**: changing `spread` and `breakLength` during play now takes effect
+- Rain splashes: FBX models with a scale such as 100 no longer emit far too many splashes
+
+**Performance**
+
+- Materials that do not receive cast shadows skip the cast shadow map, and surfaces facing away from the light skip the character shadow map
+- Skips unused textures (packed mask, ramp ID map, hidden layers), reflections at strength 0, dissolve at amount 0, and foam where there are no bubbles
+- **Galaxy Paint**: no longer reads the same pixels twice
 
 ## Changes in 1.0.3
 

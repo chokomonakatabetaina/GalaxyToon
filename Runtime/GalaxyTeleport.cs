@@ -47,10 +47,13 @@ namespace GalaxyToon
             public Material[] original;   // 元の共有マテリアル(終わったら戻す)
             public Material[] instances;  // 演出中だけの複製
             public bool appear;
+            public bool wasEnabled;       // 始める前に見えていたか(途中で止めたら戻す)
             public bool switchOnly;       // トゥーンのマテリアルが無い部品: 半分の所で表示を切り替えるだけ
         }
 
+        internal const string InstanceSuffix = " (Teleport)"; // 前髪透過が、演出中の差し替えを髪の交換と見分ける
         private readonly List<Part> parts = new List<Part>();
+        private ParticleSystem sparks;
 
         private void Start() { if (playOnStart) Play(); }
 
@@ -78,10 +81,10 @@ namespace GalaxyToon
             Vector4 dir = topDown ? new Vector4(0f, -1f, 0f, range) : new Vector4(0f, 1f, 0f, range);
             float start = topDown ? -b.max.y : b.min.y;   // 向きに沿った開始位置(ワールド)
 
+            foreach (Renderer r in ins) AddPart(r, true, dir, start); // 先に足す: outgoing が空(子の全部)でも、新しい服は現れる側
             foreach (Renderer r in outs) AddPart(r, false, dir, start);
-            foreach (Renderer r in ins) AddPart(r, true, dir, start);
 
-            ParticleSystem sparks = particleMaterial != null ? CreateSparks(b) : null;
+            sparks = particleMaterial != null ? CreateSparks(b) : null;
 
             for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(duration, 0.01f))
             {
@@ -97,12 +100,7 @@ namespace GalaxyToon
             }
             SetProgress(1f);
 
-            if (sparks != null)
-            {
-                var em = sparks.emission; em.enabled = false;
-                Destroy(sparks.gameObject, 1.5f);
-            }
-            foreach (Part p in parts) if (!p.appear && p.renderer != null) p.renderer.enabled = false; // 消えた物は非表示のまま
+            foreach (Part p in parts) if (!p.appear && p.renderer != null) p.renderer.enabled = p.wasEnabled = false; // 消えた物は非表示のまま
             Restore();
             IsPlaying = false;
             onFinished.Invoke();
@@ -118,14 +116,14 @@ namespace GalaxyToon
 
         private void AddPart(Renderer r, bool appear, Vector4 dir, float start)
         {
-            if (r == null) return;
-            var p = new Part { renderer = r, original = r.sharedMaterials, appear = appear };
+            if (r == null || parts.Exists(x => x.renderer == r)) return; // 2回足すと、演出用の複製を元のマテリアルとして覚えてしまう
+            var p = new Part { renderer = r, original = r.sharedMaterials, appear = appear, wasEnabled = r.enabled };
             p.instances = new Material[p.original.Length];
             for (int i = 0; i < p.original.Length; i++)
             {
                 Material src = p.original[i];
                 if (src == null || !src.HasProperty(AmountId)) { p.instances[i] = src; continue; } // トゥーン以外は途中で切り替えるだけ
-                var m = new Material(src) { name = src.name + " (Teleport)" };
+                var m = new Material(src) { name = src.name + InstanceSuffix };
                 m.EnableKeyword("_DISSOLVE");
                 m.SetFloat("_UseDissolve", 1f);
                 m.SetFloat(ModeId, 1f);
@@ -142,6 +140,8 @@ namespace GalaxyToon
             r.sharedMaterials = p.instances;
             if (appear) r.enabled = true;
             parts.Add(p);
+            Transform tips = r.transform.Find(r.name + GalaxyToonSeeThroughBangs.TipsSuffix); // 前髪透過の前髪側は、髪と同じ向きに
+            if (tips != null) AddPart(tips.GetComponent<Renderer>(), appear, dir, start);
         }
 
         /// <summary>t=0 → 1。消える物は線より手前から消え、現れる物は同じ線の手前から現れる(境目が重なる)。</summary>
@@ -153,17 +153,28 @@ namespace GalaxyToon
             foreach (Part p in parts)
             {
                 if (p.renderer == null) continue;
-                if (p.switchOnly) { p.renderer.enabled = p.appear ? t >= 0.5f : t < 0.5f; continue; }
+                if (p.switchOnly) { p.renderer.enabled = p.appear ? t >= 0.5f : t < 0.5f && p.wasEnabled; continue; }
                 for (int i = 0; i < p.instances.Length; i++)
                     if (p.instances[i] != null && p.instances[i] != p.original[i]) p.instances[i].SetFloat(AmountId, p.appear ? inAmount : outAmount);
             }
         }
 
+        /// <summary>マテリアルを戻し、光の粒を止める(終わったとき・止めたとき・再生し直すとき)。</summary>
         private void Restore()
         {
+            if (sparks != null)
+            {
+                var em = sparks.emission; em.enabled = false;
+                Destroy(sparks.gameObject, 1.5f);
+                sparks = null;
+            }
             foreach (Part p in parts)
             {
-                if (p.renderer != null) p.renderer.sharedMaterials = p.original;
+                if (p.renderer != null)
+                {
+                    p.renderer.sharedMaterials = p.original;
+                    if (p.switchOnly) p.renderer.enabled = p.appear || p.wasEnabled;
+                }
                 for (int i = 0; i < p.instances.Length; i++)
                     if (p.instances[i] != null && p.instances[i] != p.original[i])
                     {

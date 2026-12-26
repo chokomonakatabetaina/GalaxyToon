@@ -39,6 +39,7 @@ namespace GalaxyToon
         private MaterialPropertyBlock block;
         private Vector3 tip, velocity;
         private bool started;
+        private float nextScan;
 
         private void OnEnable()
         {
@@ -50,12 +51,36 @@ namespace GalaxyToon
                     foreach (Transform t in GetComponentsInChildren<Transform>(true))
                         if (t.name.EndsWith("Head") && t.GetComponent<Renderer>() == null) { head = t; break; }
             }
+            block ??= new MaterialPropertyBlock();
+            started = false;
+            hasLast = false;
+            nextScan = 0f;
+        }
+
+        private void OnDisable() => ReleaseTargets();
+
+        /// <summary>髪を元の位置に戻し、対象を空にする。</summary>
+        private void ReleaseTargets()
+        {
+            foreach (Renderer r in targets)
+            {
+                if (r == null) continue;
+                r.GetPropertyBlock(block);
+                block.SetVector(OffsetId, Vector4.zero);
+                block.SetVector(OffsetPrevId, Vector4.zero);
+                r.SetPropertyBlock(block);
+            }
             targets.Clear();
+        }
+
+        /// <summary>揺らす髪を探す(髪を替えても揺れるよう、ときどき探し直す)。</summary>
+        private void FindTargets()
+        {
+            nextScan = Time.unscaledTime + 1f;
+            ReleaseTargets(); // 対象から外れた髪を、ずれたままにしない
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
                 foreach (Material m in r.sharedMaterials)
                     if (m != null && m.HasProperty(StrengthId) && m.GetFloat(StrengthId) > 0f) { targets.Add(r); break; }
-            block ??= new MaterialPropertyBlock();
-            started = false;
         }
 
         private Vector3 Up => transform.up; // 頭の上向き = キャラの上(頭ボーンの軸は FBX によって違うので)
@@ -64,7 +89,9 @@ namespace GalaxyToon
 
         private void LateUpdate()
         {
-            if (head == null || targets.Count == 0) return;
+            if (head == null) return;
+            if (Time.unscaledTime >= nextScan) FindTargets();
+            if (targets.Count == 0) return;
             float dt = Mathf.Min(Time.deltaTime, 1f / 30f);
             Vector3 anchor = Anchor;
             if (!started || (tip - anchor).sqrMagnitude > 1f) { tip = anchor; velocity = Vector3.zero; started = true; } // ワープしたら追いつかせる

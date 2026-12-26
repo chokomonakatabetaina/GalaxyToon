@@ -21,6 +21,7 @@ struct GalaxyToonSimpleVaryings
     half fogFactor : TEXCOORD2;
     float3 positionOS : TEXCOORD3; // ディゾルブ(位置)用
     UNITY_VERTEX_INPUT_INSTANCE_ID
+    UNITY_VERTEX_OUTPUT_STEREO
 };
 
 // ---------------------------------------------------------------- 輪郭線
@@ -43,6 +44,7 @@ GalaxyToonSimpleVaryings GalaxyToonOutlineVert(GalaxyToonOutlineAttributes input
     GalaxyToonSimpleVaryings output;
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     float3 positionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(GalaxySoftTouch(TransformObjectToWorld(input.positionOS.xyz), TransformObjectToWorldNormal(input.normalOS), input.uv), TransformObjectToWorldNormal(input.normalOS)));
     float3 normalOS = input.normalOS;
     if (_OutlineSmoothNormal > 0.5 && dot(input.smoothNormalTS, input.smoothNormalTS) > 0.25)
@@ -56,7 +58,7 @@ GalaxyToonSimpleVaryings GalaxyToonOutlineVert(GalaxyToonOutlineAttributes input
     width *= lerp(1.0, input.color.r, _OutlineVertexColor); // 頂点カラー R: 髪の内側など、線を消したい所を黒く塗る
     width *= lerp(1.0, input.color.a, _OutlineVertexAlpha); // 頂点カラー A でも太さを決められる(R を影に使うとき)
     // 光の側を太く: 主光源に向いた面ほど線を太くする(光の当たる輪郭が強く見える)
-    if (_OutlineLightWidth > 0.0) width *= 1.0 + _OutlineLightWidth * saturate(dot(normalWS, GetMainLight().direction));
+    if (_OutlineLightWidth > 0.0) width *= 1.0 + _OutlineLightWidth * saturate(dot(normalWS, GalaxyKeyLightDir()));
     width *= 1.0 + GalaxyAudioLevel() * _AudioOutline; // 音に合わせて太く
     width *= GalaxyVolumeOutline(); // Volume でまとめて太さを変える
     float cameraDistance = distance(GetCameraPositionWS(), positionWS);
@@ -130,14 +132,17 @@ float GalaxyOutlineGlowNoise(float3 p)
 half4 GalaxyToonOutlineFrag(GalaxyToonSimpleVaryings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     clip(0.5 - _GalaxyToonOff); // 「シェーダー OFF」中は輪郭線を描かない
     GalaxyNearFade(TransformObjectToWorld(input.positionOS), input.positionCS);
     half4 albedo = GalaxyToonAlbedo(input.uv);
     GalaxyToonClip(albedo.a);
     half outlineAlpha = 1;
     GalaxyBangFadeAlpha(TransformObjectToWorld(input.positionOS), outlineAlpha); // 毛先側は透け具合に合わせて薄く
-    GalaxyDissolve(input.uv, input.positionOS);
-    if (_IllustrationMode > 0.5h) return half4(_OutlineColor.rgb, outlineAlpha);
+    half dissolveEdge = GalaxyDissolve(input.uv, input.positionOS) * _DissolveEdgeColor.a; // 線も、本体と同じ切り口で光る
+    if (_IllustrationMode > 0.5h && (_IllustrationMode < 1.5h || _HairLookRealism < 0.0h)) return half4(lerp(_OutlineColor.rgb, _DissolveEdgeColor.rgb, dissolveEdge), outlineAlpha);
+    // 色調補正は地の色から作る線の色にも(_COLORADJUST はこのパスに無いので、GUI がキーワードを入れるのと同じ条件を値で見る)
+    if (any(abs(half4(_HueShift, _Saturation - 1.0h, _Brightness - 1.0h, _Gamma - 1.0h)) > 1e-4h)) albedo.rgb = GalaxyColorAdjust(albedo.rgb);
     half3 baseTint = lerp(half3(1, 1, 1), albedo.rgb, _OutlineTexBlend);
     half3 color = _OutlineColor.rgb * baseTint * GalaxyIlmLut(input.uv, 2).rgb; // 素材 ID ごとの輪郭線の色
     if (_OutlineColorTrace > 0.001h)
@@ -149,10 +154,13 @@ half4 GalaxyToonOutlineFrag(GalaxyToonSimpleVaryings input) : SV_Target
         half3 traced = GalaxyHsvToRgb(hsv);
         color = lerp(color, traced, _OutlineColorTrace);
     }
-    // 明るさは主光源の色に合わせる(暗い場面で線だけ浮かないように)
-    float3 toonDir = GalaxyToonLightDir();
-    half3 lightColor = _LightSource < 0.5h && dot(toonDir, toonDir) > 1e-4 ? GalaxyToonLightColor() : _MainLightColor.rgb;
-    lightColor = clamp(lightColor + SampleSH(half3(0, 0, 0)) * _AmbientStrength, _LightFloor, GALAXY_LIGHT_CEILING);
+    // 明るさは本体と同じ光に合わせる(暗い場面で線だけ浮かないように)
+    half3 keyColor = GalaxyKeyLightColor();
+    #if defined(GALAXY_OUTLINE_PASS) // _LIGHT_COOKIES を宣言するのは輪郭線のパスだけ(ほかのパスも、このファイルごと読む)
+        if (_LIGHT_COOKIES && !GalaxyUsesToonLight()) keyColor *= SampleMainLightCookie(TransformObjectToWorld(input.positionOS));
+    #endif
+    if (_LightSource > 1.5h) keyColor = _MainLightColor.rgb; // 「焼いた光+影だけ」の本体を照らすライトマップは、このパスでは読まないので、メインライトの明るさで代える
+    half3 lightColor = GalaxyToonLightColor(keyColor, SampleSH(half3(0, 0, 0)));
     color *= lerp(half3(1, 1, 1), lightColor, _OutlineLit);
     if (_OutlineGlowColor.a > 0.001h)
     {
@@ -162,6 +170,8 @@ half4 GalaxyToonOutlineFrag(GalaxyToonSimpleVaryings input) : SV_Target
         half streak = lerp(1.0h, (half)smoothstep(0.45, 0.8, n) * 1.6h, _OutlineGlowFlow);
         color += _OutlineGlowColor.rgb * (_OutlineGlowColor.a * streak);
     }
+    color = lerp(color, _DissolveEdgeColor.rgb, dissolveEdge);
+    color = GalaxyVolumeAdjust(color, 1.0h); // 本体と一緒に Volume で暗く・染める(線には影の側が無いので、光の側として)
     color = MixFog(color, input.fogFactor);
     return half4(color, outlineAlpha);
 }
@@ -176,6 +186,7 @@ GalaxyToonSimpleVaryings GalaxyToonShadowVert(GalaxyToonSimpleAttributes input)
     GalaxyToonSimpleVaryings output = (GalaxyToonSimpleVaryings)0;
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     float3 positionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(GalaxySoftTouch(TransformObjectToWorld(input.positionOS.xyz), TransformObjectToWorldNormal(input.normalOS), input.uv), TransformObjectToWorldNormal(input.normalOS)));
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
     #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -192,6 +203,7 @@ GalaxyToonSimpleVaryings GalaxyToonShadowVert(GalaxyToonSimpleAttributes input)
 half4 GalaxyToonShadowFrag(GalaxyToonSimpleVaryings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     GalaxyToonClip(GalaxyToonAlbedo(input.uv).a);
     GalaxyBangSolidClip(TransformObjectToWorld(input.positionOS));
     GalaxyDissolve(input.uv, input.positionOS);
@@ -212,6 +224,7 @@ GalaxyToonSimpleVaryings GalaxyToonDepthVert(GalaxyToonSimpleAttributes input)
     GalaxyToonSimpleVaryings output = (GalaxyToonSimpleVaryings)0;
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     float3 depthPositionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(GalaxySoftTouch(TransformObjectToWorld(input.positionOS.xyz), TransformObjectToWorldNormal(input.normalOS), input.uv), TransformObjectToWorldNormal(input.normalOS)));
     output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(depthPositionWS), depthPositionWS, TransformObjectToWorldNormal(input.normalOS), input.uv);
     output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
@@ -223,6 +236,7 @@ GalaxyToonSimpleVaryings GalaxyToonDepthVert(GalaxyToonSimpleAttributes input)
 half4 GalaxyToonDepthFrag(GalaxyToonSimpleVaryings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     GalaxyNearFade(TransformObjectToWorld(input.positionOS), input.positionCS);
     GalaxyToonClip(GalaxyToonAlbedo(input.uv).a);
     GalaxyBangSolidClip(TransformObjectToWorld(input.positionOS));
@@ -233,6 +247,7 @@ half4 GalaxyToonDepthFrag(GalaxyToonSimpleVaryings input) : SV_Target
 half4 GalaxyToonDepthNormalsFrag(GalaxyToonSimpleVaryings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     GalaxyNearFade(TransformObjectToWorld(input.positionOS), input.positionCS);
     GalaxyToonClip(GalaxyToonAlbedo(input.uv).a);
     // 前髪透過で抜いた部分も、ここでは抜かない: 髪の落ち影(顔が法線テクスチャの A と深度で読む)は前髪の形で落とす
@@ -270,6 +285,7 @@ struct GalaxyMotionVaryings
     float4 previousCS : TEXCOORD2;
     float3 positionOS : TEXCOORD3;
     UNITY_VERTEX_INPUT_INSTANCE_ID
+    UNITY_VERTEX_OUTPUT_STEREO
 };
 
 float3 GalaxyMotionDeform(float3 positionWS, float3 normalWS, float2 uv)
@@ -298,6 +314,7 @@ GalaxyMotionVaryings GalaxyToonMotionVert(GalaxyMotionAttributes input)
     GalaxyMotionVaryings output = (GalaxyMotionVaryings)0;
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
     float3 currentWS = GalaxyMotionDeform(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv);
     output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(currentWS), currentWS, normalWS, input.uv);
@@ -313,6 +330,7 @@ GalaxyMotionVaryings GalaxyToonMotionVert(GalaxyMotionAttributes input)
 float4 GalaxyToonMotionFrag(GalaxyMotionVaryings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     GalaxyNearFade(TransformObjectToWorld(input.positionOS), input.positionCS);
     GalaxyToonClip(GalaxyToonAlbedo(input.uv).a);
     GalaxyBangSolidClip(TransformObjectToWorld(input.positionOS));
@@ -338,6 +356,7 @@ struct GalaxyObjectIdVaryings
     float2 uv : TEXCOORD0;
     float3 positionOS : TEXCOORD1;
     UNITY_VERTEX_INPUT_INSTANCE_ID
+    UNITY_VERTEX_OUTPUT_STEREO
 };
 
 GalaxyObjectIdVaryings GalaxyToonObjectIdVert(GalaxyObjectIdAttributes input)
@@ -345,6 +364,7 @@ GalaxyObjectIdVaryings GalaxyToonObjectIdVert(GalaxyObjectIdAttributes input)
     GalaxyObjectIdVaryings output = (GalaxyObjectIdVaryings)0;
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
     float3 positionWS = GalaxyHairSwayFlatten(GalaxyWetShrink(GalaxySoftTouch(TransformObjectToWorld(input.positionOS.xyz), normalWS, input.uv), normalWS));
     output.positionCS = GalaxyClipAdjust(TransformWorldToHClip(positionWS), positionWS, normalWS, input.uv);
@@ -356,16 +376,17 @@ GalaxyObjectIdVaryings GalaxyToonObjectIdVert(GalaxyObjectIdAttributes input)
 half4 GalaxyToonObjectIdFrag(GalaxyObjectIdVaryings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     // 深度のパスと同じ所を消す(消えた所に画面の線が出ない)
     GalaxyNearFade(TransformObjectToWorld(input.positionOS), input.positionCS);
     GalaxyToonClip(GalaxyToonAlbedo(input.uv).a);
     // 前髪の範囲は消さず、線にしない印(アルファ 0)を付ける: 消すと奥の顔の番号が見えて、範囲の境目に線が出る
-    half bangRegion; GalaxyBangFade(TransformObjectToWorld(input.positionOS), bangRegion);
+    bool bangRegion; GalaxyBangFade(TransformObjectToWorld(input.positionOS), bangRegion);
     GalaxyDissolve(input.uv, input.positionOS);
     // 番号を色にする(0 なら地の色から。同じ色の物は同じ番号になる)
     float id = _ObjectId > 0.5 ? _ObjectId : dot(_BaseColor.rgb, float3(255.0, 65025.0, 16581375.0)) + 1.0;
     float3 h = frac(sin(float3(id * 12.9898, id * 78.233, id * 37.719)) * 43758.5453);
-    return half4(h, 1.0 - bangRegion);
+    return half4(h, bangRegion ? 0.0 : 1.0);
 }
 #endif
 
