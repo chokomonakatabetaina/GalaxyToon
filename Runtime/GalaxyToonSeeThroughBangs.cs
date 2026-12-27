@@ -130,7 +130,8 @@ namespace GalaxyToon
             return solid;
         }
 
-        private bool IsHair(Material m) => m != null && m.name.IndexOf(hairMaterialKeyword, System.StringComparison.OrdinalIgnoreCase) >= 0 && m.HasProperty(FadeModeId);
+        /// <summary>色を描かない物(髪の影だけを落とす写しなど)は、透ける前髪が要らないので髪に数えない。数えると、写しの持ち主とマテリアルを取り合って作り直し続け、前髪がちらつく。</summary>
+        private bool IsHair(Material m) => m != null && m.name.IndexOf(hairMaterialKeyword, System.StringComparison.OrdinalIgnoreCase) >= 0 && m.HasProperty(FadeModeId) && m.GetShaderPassEnabled("UniversalForward");
 
         /// <summary>レンダラーのマテリアルのうち、髪でない所を null にした物。</summary>
         private Material[] HairSlots(Renderer r) => System.Array.ConvertAll(r.sharedMaterials, m => IsHair(m) ? m : null);
@@ -195,7 +196,12 @@ namespace GalaxyToon
 
         private void ClearCopies()
         {
-            foreach (var (_, copy) in copies) if (copy != null) Destroy(copy.gameObject);
+            foreach (var (_, copy) in copies)
+            {
+                if (copy == null) continue;
+                copy.enabled = false; // Destroy はフレームの終わりに効く: 作り直したフレームで新旧の前髪が重なって濃くならないように
+                Destroy(copy.gameObject);
+            }
             foreach (var (_, tips, depth) in synced) { Destroy(tips); Destroy(depth); }
             foreach (var m in createdMeshes) Destroy(m);
             copies.Clear();

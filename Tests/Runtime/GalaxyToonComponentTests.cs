@@ -752,6 +752,41 @@ namespace GalaxyToon.Tests
         }
 
         [UnityTest]
+        public IEnumerator SeeThroughBangs_IgnoresShadowOnlyHairCopies()
+        {
+            GameObject root = CharacterWithHead(out Transform head);
+            SkinnedMeshRenderer front = HairRenderer(root.transform, head, new[] { Hair("Hair_Mat", Color.gray) }, true);
+            Material shadowOnly = Hair("Hair_ShadowOnly", Color.gray);
+            shadowOnly.SetShaderPassEnabled("UniversalForward", false);
+            SkinnedMeshRenderer shadow = HairRenderer(root.transform, head, new[] { shadowOnly }, true);
+            shadow.name = "Shadow Hair";
+            root.AddComponent<GalaxyToonSeeThroughBangs>();
+            for (int i = 0; i < 3; i++) yield return null;
+            SkinnedMeshRenderer tips = TipsOf(front);
+            Assert.IsNotNull(tips);
+            for (float end = Time.realtimeSinceStartup + 1.3f; Time.realtimeSinceStartup < end;)
+            {
+                shadow.sharedMaterials = new[] { shadowOnly }; // 写しの持ち主が毎フレーム自分のマテリアルへ戻す
+                yield return null;
+            }
+            Assert.IsTrue(tips != null, "前髪を作り直し続けない(ちらつかない)");
+            Assert.IsNull(TipsOf(shadow), "影だけの写しには透ける前髪を重ねない");
+        }
+
+        [UnityTest]
+        public IEnumerator SeeThroughBangs_RebuildingDoesNotDrawTheBangsTwice()
+        {
+            GameObject root = CharacterWithHead(out Transform head);
+            SkinnedMeshRenderer front = HairRenderer(root.transform, head, new[] { Hair("Hair_Mat", Color.gray) }, true);
+            var bangs = root.AddComponent<GalaxyToonSeeThroughBangs>();
+            for (int i = 0; i < 3; i++) yield return null;
+            bangs.SendMessage("RebuildCopies");
+            int drawn = 0;
+            foreach (Transform t in front.transform) if (t.GetComponent<SkinnedMeshRenderer>().enabled) drawn++;
+            Assert.AreEqual(1, drawn, "作り直したフレームに、古い前髪と新しい前髪を重ねて描かない");
+        }
+
+        [UnityTest]
         public IEnumerator SeeThroughBangs_SurvivesATeleportSwap()
         {
             GameObject root = CharacterWithHead(out Transform head);
