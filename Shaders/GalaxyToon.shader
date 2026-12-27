@@ -146,6 +146,9 @@ Shader "GalaxyShader/Toon"
         _EyeRect1("瞳1の範囲 (UV: XY=左下 ZW=右上。ツール「瞳の範囲を探す」で自動)", Vector) = (0, 0, 0, 0)
         _EyeRect2("瞳2の範囲 (UV: XY=左下 ZW=右上)", Vector) = (0, 0, 0, 0)
         _EyeParallax("瞳の奥行き (見る角度で瞳が奥に見える)", Range(0, 1)) = 0.4
+        _EyeCornea("角膜のふくらみ (視線が曲がり、瞳が底に沈んで見える。0=平らにずらすだけ)", Range(0, 1)) = 0
+        _EyeCorneaReflect("角膜の映り込み (まわりの景色と主光源の丸い光)", Range(0, 1)) = 0
+        _EyeCorneaSize("角膜の大きさ (瞳の UV の範囲の半分を 1)", Range(0.1, 1)) = 0.8
         _EyeOffset("視線のずらし (xy。瞳の半径を 1。瞳の縁は動かない)", Vector) = (0, 0, 0, 0)
         _EyeLimit("視線のずらしの上限", Range(0, 1)) = 0.3
         [HDR] _EyeHighlightColor("瞳のハイライトの色 (A=強さ)", Color) = (1, 1, 1, 0.9)
@@ -266,6 +269,25 @@ Shader "GalaxyShader/Toon"
         _BackLightViewMix("逆光ライトの視線の影響", Range(0, 1)) = 1
         _BackLightAlbedoMix("逆光ライトにテクスチャ色を混ぜる", Range(0, 1)) = 0
         [NoScaleOffset] _EdgeMask("縁の光のマスク (白=出る 黒=消す。R=リム・逆光 G=リムシェード B=虹色・ベルベット A=クリアコート)", 2D) = "white" {}
+
+        // ---- 近づくほど現れる細部
+        [Enum(None, 0, Skin, 1, Cloth, 2, Hair, 3, Iris, 4)] _MicroKind("細部の種類 (なし・肌・布・髪・瞳)", Float) = 0
+        _MicroStrength("細部の強さ", Range(0, 1.5)) = 1
+        _MicroScale("細部の大きさ (1=ほぼ実物。大きいほど遠くから見える)", Range(0.25, 6)) = 1
+        [Enum(Plain, 0, Twill, 1, Satin, 2, Knit, 3)] _MicroWeave("布の組織 (平織り・綾織り・繻子織り・編み)", Float) = 0
+        _MicroDepth("布の糸の奥行き (視差)", Range(0, 1.5)) = 0.7
+        _MicroPrints("指紋の強さ (下の「指の腹」の所に出す)", Range(0, 1)) = 1
+        _MicroUvMeters("UV 1 あたりの長さ (m。X=横 Y=縦)", Vector) = (1, 1, 0, 0)
+        [HideInInspector] _MicroPad0("指の腹 1 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad1("指の腹 2 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad2("指の腹 3 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad3("指の腹 4 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad4("指の腹 5 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad5("指の腹 6 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad6("指の腹 7 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad7("指の腹 8 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad8("指の腹 9 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _MicroPad9("指の腹 10 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
 
         // ---- ラメ・屈折
         [HDR] _GlitterTint("ラメの色 (A=強さ)", Color) = (1, 1, 1, 0)
@@ -633,6 +655,7 @@ Shader "GalaxyShader/Toon"
             #pragma dynamic_branch_local_fragment _ANIME
             #pragma dynamic_branch_local_fragment _EYE
             #pragma dynamic_branch_local_fragment _GLITTER
+            #pragma dynamic_branch_local_fragment _MICRO
             #pragma dynamic_branch_local_fragment _REFRACTION
             #pragma dynamic_branch_local_fragment _NEAR_FADE
             // この 3 つは multi_compile のまま(URP のビルドの仕分けは動的分岐を考えていないので、dynamic_branch にすると、このパスがビルドから丸ごと消える)

@@ -9,6 +9,7 @@ Sections of `GalaxyShader/Toon` for gloss, edge light, emission, and patterns.
 - [Backlight](#backlight)
 - [Rim Light](#rim-light)
 - [Glitter and Refraction](#glitter-and-refraction)
+- [Close-up Detail](#close-up-detail)
 - [Emission](#emission)
 - [Layers 1–3](#layers-13)
 
@@ -138,6 +139,20 @@ Only in **Transparent** render mode. Distorts what is behind by the normals.
 | Refraction Rainbow Dispersion | Shifts RGB for a rainbow fringe |
 
 > Refraction requires **Opaque Texture** to be ON in the URP Asset.
+
+## Close-up Detail
+
+Skin texture, pores and fingerprints, cloth yarns, single hairs and cuticles, and iris fibers appear only as the camera gets close. They are computed per pixel, so they never blur. Farther away they fade out and the picture is unchanged.
+
+| Setting | Description |
+|---|---|
+| Detail Type | None, skin, cloth, hair, or iris. Iris needs the eye section (iris center and size) |
+| Detail Strength | 0 turns it off |
+| Detail Size | 1 is roughly life size. Larger values are visible from farther away |
+| Cloth Structure | Plain, twill, satin, or knit |
+| Yarn Depth | Parallax between overlapping yarns |
+| Fingerprint Strength | Shown at the finger pads (`_MicroPad0` to `9`, set from a script) |
+| Length of 1 UV Unit | Meters covered by 1 UV unit. Sets the real size of the pattern |
 
 ## Emission
 

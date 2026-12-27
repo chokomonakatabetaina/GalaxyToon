@@ -22,6 +22,7 @@
 #include "GalaxyToonFx.hlsl"    // 濡れ・汗・液体・泡・雨・汚れ・傷(ハッシュ関数もここ)
 #include "GalaxyToonExtra.hlsl" // 髪の影・頬染め・瞳・ラメ(Fx のハッシュ関数を使う)
 #include "GalaxyToonLayer.hlsl" // レイヤーテクスチャ・発光
+#include "GalaxyToonMicro.hlsl" // 近づくほど現れる細部(Extra の瞳の値を使う)
 
 struct Attributes
 {
@@ -951,6 +952,8 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     float3 faceForward = dot(_FaceForward.xyz, _FaceForward.xyz) > 1e-4 ? _FaceForward.xyz : mul((float3x3)UNITY_MATRIX_M, float3(0, 0, 1));
     faceForward = normalize(faceForward);
 
+    if (_MICRO) GalaxyMicroDetail(albedo.rgb, input.uv, eye, normal, tangent, bitangent, viewDir, GalaxyKeyLightDir());
+
     // 描いた色と表情を保持。照明・霧・反射を加える前に仕上げる。
     if (illustration)
     {
@@ -1470,6 +1473,13 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         float2 d = matCapUV - 0.5;
         matCapUV = float2(d.x * c - d.y * s, d.x * s + d.y * c) + 0.5;
     }
+    if (_EYE)
+    {
+        // 瞳のメッシュはほぼ平らで、法線では球の真ん中しか映らない: 瞳の中の位置で、丸い角膜として引く
+        float2 dome = eye.q / max(_EyeCorneaSize, 0.05h);
+        dome /= max(length(dome), 1.0);
+        matCapUV = lerp(matCapUV, saturate(matCapUV + dome * 0.5), eye.inside);
+    }
     if (_MATCAP)
     {
         half3 matCap = SAMPLE_TEXTURE2D(_MatCapTex, sampler_linear_clamp, matCapUV).rgb * _MatCapColor.rgb * _MatCapColor.a * SAMPLE_TEXTURE2D(_MatCapMask, sampler_linear_repeat, input.uv).r;
@@ -1522,6 +1532,16 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     if (_EYE)
     {
         color += GalaxyEyeGlow(eye) * lerp(half3(1, 1, 1), lightColor, 0.5h); // 瞳のハイライトは暗い場面で少し落とす
+        UNITY_BRANCH if (_EyeCorneaReflect * eye.cornea > 0.0h)
+        {
+            // 角膜の映り込み: まわりの景色と主光源の丸い光。ふくらんだ面なので、首や光を動かすと縁へ向かって流れる
+            half3 domeWS = (half3)normalize(eye.dome.x * tangent + eye.dome.y * bitangent + eye.dome.z * normal);
+            half3 mirror = reflect(-viewDir, domeWS);
+            half edge = 1.0h - saturate(dot(domeWS, viewDir));
+            half3 around = GlossyEnvironmentReflection(mirror, input.positionWS, 0.35h, 1.0h, GetNormalizedScreenSpaceUV(input.positionCS));
+            half spot = smoothstep(0.955h, 0.975h, dot(mirror, GalaxyKeyLightDir()));
+            color += (around * (0.10h + 0.90h * edge * edge * edge) + spot * lightColor * 0.9h) * (_EyeCorneaReflect * eye.cornea);
+        }
     }
     #if defined(_DISSOLVE)
         color = lerp(color, _DissolveEdgeColor.rgb, dissolveEdge * _DissolveEdgeColor.a); // ディゾルブの境目

@@ -67,6 +67,7 @@ float GalaxyValueNoise3(float3 p)
     return lerp(lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y), lerp(lerp(e, g, f.x), lerp(h, k, f.x), f.y), f.z);
 }
 
+// くり返しは展開しない。展開すると、使わないときも命令の数とコンパイルの時間が大きく増える
 // 汗の粒: UV をセルに分け、セルごとにランダムな位置・大きさの丸い粒を置く(amount で粒の数が増える)。
 // flow > 0 なら、粒がゆっくり下(UV の -V)へ流れる。高さ(0〜1、ドーム形)を返す
 // 汗の粒: いちばん高い粒の形と見た目(GalaxyDropShape)を返す
@@ -77,8 +78,8 @@ float4 GalaxySweatDroplets(float2 uv, half scale, half size, half amount, half f
     float2 cell = floor(p);
     float2 f = frac(p);
     float4 best = 0;
-    [unroll] for (int y = -1; y <= 1; y++)
-    [unroll] for (int x = -1; x <= 1; x++)
+    [loop] for (int y = -1; y <= 1; y++)
+    [loop] for (int x = -1; x <= 1; x++)
     {
         float2 o = float2(x, y);
         float2 rnd = GalaxyHash22(cell + o);
@@ -119,8 +120,8 @@ float3 GalaxyFoamLayer(float2 p, half amount, half size, half pop, half merge)
     float2 f = frac(p);
     float d = 1e3, d1 = 1e3, d2 = 1e3, dome = 0;
     UNITY_BRANCH if (amount > 0.0h) // 泡の無い所(マスクの外など)は 9 マスを回さない
-    [unroll] for (int y = -1; y <= 1; y++)
-    [unroll] for (int x = -1; x <= 1; x++)
+    [loop] for (int y = -1; y <= 1; y++)
+    [loop] for (int x = -1; x <= 1; x++)
     {
         float2 o = float2(x, y);
         float2 c = cell + o;
@@ -142,15 +143,19 @@ float3 GalaxyFoamLayer(float2 p, half amount, half size, half pop, half merge)
 /// 大・中・小の3層を重ねる。p は大きい泡のセル単位。戻り値は大きいセル単位(x=距離 y=境目 z=盛り上がり)
 float3 GalaxyFoam(float2 p, half density, half size, half pop, half merge)
 {
-    float3 big = GalaxyFoamLayer(p, density, size, pop, merge);
-    float3 mid = GalaxyFoamLayer(p * 2.3 + 17.3, saturate(density * 1.25h), size * 0.9h, pop * 1.3h, merge);
-    float3 small = GalaxyFoamLayer(p * 5.2 + 5.1, saturate(density * 1.4h), size * 0.85h, pop * 1.7h, merge);
-    mid.xy /= 2.3; small.xy /= 5.2;
     float k = merge * size * 0.35;
-    float d = GalaxySmin(GalaxySmin(big.x, mid.x, k), small.x, k * 0.5);
-    float wall = min(big.y, min(mid.y, small.y));
-    float dome = max(big.z, max(mid.z * 0.8, small.z * 0.6));
-    return float3(d, wall, dome);
+    float3 sum = float3(0, 1e3, 0);
+    [loop] for (int i = 0; i < 3; i++)
+    {
+        float cells = i == 0 ? 1.0 : i == 1 ? 2.3 : 5.2;
+        float3 foam = GalaxyFoamLayer(p * cells + (i == 0 ? 0.0 : i == 1 ? 17.3 : 5.1), saturate(density * (i == 0 ? 1.0h : i == 1 ? 1.25h : 1.4h)),
+            size * (i == 0 ? 1.0h : i == 1 ? 0.9h : 0.85h), pop * (i == 0 ? 1.0h : i == 1 ? 1.3h : 1.7h), merge);
+        foam.xy /= cells;
+        sum.x = i == 0 ? foam.x : GalaxySmin(sum.x, foam.x, i == 1 ? k : k * 0.5);
+        sum.y = min(sum.y, foam.y);
+        sum.z = max(sum.z, foam.z * (1.0 - 0.2 * i));
+    }
+    return sum;
 }
 
 // ---- 雨: ワールド座標で作るので、地面・屋根・壁・キャラのどこに貼っても同じ雨になる
@@ -160,12 +165,12 @@ float GalaxyRainRipples(float2 p, half amount, half speed, float cellsPerPixel)
 {
     float width = max(1.0 / 14.0, cellsPerPixel * 2.0);
     float h = 0;
-    [unroll] for (int layer = 0; layer < 2; layer++)
+    [loop] for (int layer = 0; layer < 2; layer++)
     {
         float2 q = p + layer * float2(0.37, 0.71);
         float2 cell = floor(q);
-        [unroll] for (int y = -1; y <= 1; y++)
-        [unroll] for (int x = -1; x <= 1; x++)
+        [loop] for (int y = -1; y <= 1; y++)
+        [loop] for (int x = -1; x <= 1; x++)
         {
             float2 c = cell + float2(x, y);
             float2 rnd = GalaxyHash22(c + layer * 13.7), rnd2 = GalaxyHash22(c + 51.9 + layer * 7.3);
@@ -296,10 +301,10 @@ GalaxyToonFxResult GalaxyToonFx(float2 uv, float3 positionWS, float3 positionOS,
         const float period = 3.0;
         float ph0 = frac(_Time.y / period), ph1 = frac(_Time.y / period + 0.5);
         float travel = _FoamFlow * 3.0 * period;
-        float3 f0 = GalaxyFoam(p - downUV * ph0 * travel, density, _FoamSize, _FoamPop, _FoamMerge);
-        float3 f1 = GalaxyFoam(p - downUV * ph1 * travel + 0.5, density, _FoamSize, _FoamPop, _FoamMerge);
-        float w = abs(ph0 * 2.0 - 1.0);                                          // ph0 が端ほど f1 を使う
-        float3 fo = lerp(f0, f1, w);
+        float w = abs(ph0 * 2.0 - 1.0);                                          // ph0 が端ほど ph1 を使う
+        float3 fo = 0;
+        [loop] for (int phase = 0; phase < 2; phase++)
+            fo += GalaxyFoam(p - downUV * (phase == 0 ? ph0 : ph1) * travel + 0.5 * phase, density, _FoamSize, _FoamPop, _FoamMerge) * (phase == 0 ? 1.0 - w : w);
         float aa = max(fwidth(fo.x), 1e-4);
         r.foam = saturate(-fo.x / aa) * step(0.001h, foamAmount);              // 泡の中(マスクの外は出さない)
         half membrane = saturate(1.0 - (-fo.x) / (_FoamSize * 0.15)) * r.foam;  // 泡の縁(膜)

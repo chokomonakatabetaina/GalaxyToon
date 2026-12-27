@@ -150,12 +150,15 @@ struct GalaxyEyeData
     half inside;    // 瞳の中=1(縁はなめらかに)
     float2 q;       // 瞳の中の位置(画面の右=+X 上=+Y、-1〜1)
     float2 view;    // 視線の傾き(同じ向き)
+    float2 deep;    // 奥行きでずらした瞳の中の位置(local と同じ向き)
+    float3 dome;    // 角膜の面の向き(接空間)
+    half cornea;    // 角膜の中=1(縁はなめらかに)
 };
 
 GalaxyEyeData GalaxyEyeSetup(float2 uv, half3 viewDir, float3 tangent, float3 bitangent, half3 normal)
 {
     GalaxyEyeData e;
-    e.uv = uv; e.inside = 0; e.q = 0; e.view = 0; e.local = 0;
+    e.uv = uv; e.inside = 0; e.q = 0; e.view = 0; e.local = 0; e.deep = 0; e.dome = float3(0, 0, 1); e.cornea = 0;
     bool in1 = all(uv >= _EyeRect1.xy) && all(uv <= _EyeRect1.zw);
     float4 rect = in1 ? _EyeRect1 : _EyeRect2;
     float2 size = rect.zw - rect.xy;
@@ -176,8 +179,24 @@ GalaxyEyeData GalaxyEyeSetup(float2 uv, half3 viewDir, float3 tangent, float3 bi
     // 奥行き: 接空間の視線で模様をずらす(中心ほど深い)
     float3 viewTS = float3(dot(viewDir, tangent), dot(viewDir, bitangent), dot(viewDir, normal));
     float2 shift = viewTS.xy / max(viewTS.z, 0.35) * (_EyeParallax * 0.3 * (1.0 - r * r));
+    // 角膜: ふくらんだ透明な面で視線が曲がり、その下に沈んだ瞳へ届く。正面から見た絵は変わらないように、正面のときのずれを引く
+    float2 cap = local / max(_EyeCorneaSize, 0.05);
+    float capR = length(cap);
+    if (capR < 1.0)
+    {
+        e.cornea = (1.0h - smoothstep(0.90h, 1.0h, (half)capR)) * e.inside;
+        e.dome = normalize(float3(cap * 0.75, 1.0));
+        float3 lens = normalize(float3(cap * 0.4, 1.0)); // 視線を曲げる面は浅く(深いと、縁の近くで瞳の絵がゆがむ)
+        float3 bent = refract(-normalize(float3(viewTS.xy, max(viewTS.z, 0.15))), lens, 1.0 / 1.336);
+        float3 front = refract(float3(0, 0, -1), lens, 1.0 / 1.336);
+        float deep = _EyeParallax * _EyeCorneaSize * 1.2 * (1.0 - capR * capR);
+        float2 through = -(bent.xy / max(-bent.z, 0.2) - front.xy / max(-front.z, 0.2)) * deep;
+        shift = lerp(shift, through, _EyeCornea);
+    }
+    else shift *= 1.0 - _EyeCornea; // 角膜の縁でずれが 0 になるので、外も 0 からつなぐ
     shift += clamp(_EyeOffset.xy, -_EyeLimit, _EyeLimit) * (1.0 - r * r);
     e.uv = clamp(uv - shift * size * 0.5, rect.xy, rect.zw);
+    e.deep = local - shift;
     e.view = float2(dot(viewTS.xy, rightUV), dot(viewTS.xy, upUV));
     return e;
 }

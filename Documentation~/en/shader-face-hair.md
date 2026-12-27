@@ -45,6 +45,9 @@ Section **Eyes (Depth / Highlights / Teary / Sparkle)**. Adds depth, highlights,
 | Use Eye Effects | ON / OFF |
 | Iris 1 Area / Iris 2 Area | UV rectangle containing the iris (XY = bottom-left, ZW = top-right). Effects appear only inside the circle inscribed in this rectangle |
 | Iris Depth | The iris pattern shifts inward with the view angle, so it looks recessed under the cornea |
+| Cornea Bulge | A clear dome in front of the iris bends the view, so the iris looks sunken. The front view does not change. 0 = only the flat shift of Iris Depth |
+| Cornea Reflection | The dome reflects the surroundings and a round spot of the main light, which slide toward the rim as the head or light moves |
+| Cornea Size | 1 = half of the iris area |
 | Gaze Offset | Shifts the iris pattern in XY to move the gaze (in units of the iris radius). The iris edge does not move. Set it from a script to move the eyes (added in 1.0.3) |
 | Gaze Offset Limit | Upper limit of the shift (0–1) |
 | Eye Highlight Color | Highlight color. Alpha is strength |

@@ -14,13 +14,14 @@ namespace GalaxyToon
             ("色調補正", new[] { "_HueShift", "_Saturation", "_Brightness", "_Gamma" }),
             ("金属・つや・映り込み", new[] { "_Metallic", "_Smoothness", "_MetallicGlossMap", "_ReflectionStrength", "_ReflectionSteps", "_ClearCoat", "_ClearCoatSmoothness", "_VelvetColor", "_VelvetPower" }),
             ("ラメ・屈折 (宝石・ガラス)", new[] { "_GlitterTint", "_GlitterMask", "_GlitterScale", "_GlitterSize", "_GlitterDensity", "_GlitterSharpness", "_GlitterShadeMask", "_RefractionStrength", "_RefractionDispersion" }),
+            ("近づくほど現れる細部 (肌・布・髪・瞳)", new[] { "_MicroKind", "_MicroStrength", "_MicroScale", "_MicroWeave", "_MicroDepth", "_MicroPrints", "_MicroUvMeters" }),
             ("トライプラナー (UV なしで貼る)", new[] { "_UseTriplanar", "_TriplanarScale", "_TriplanarBlend" }),
             ("ライト", new[] { "_LightSource", "_LightFloor", "_LightCeilingOn", "_LightCeiling", "_LightGray", "_AmbientStrength", "_AdditionalLightStrength", "_FillLightColor", "_BakedSteps" }),
             ("影", new[] { "_Shade1Tint", "_Shade1Edge", "_Shade1Soft", "_DiffuseRoundness", "_Shade2Tint", "_Shade2Edge", "_Shade2Soft", "_Shade3Tint", "_Shade3Edge", "_Shade3Soft", "_ShadeAmountMap", "_ShadeMap", "_ShadowBiasMask", "_ShadowBiasStrength", "_ShadowRampTex", "_ShadowRampRows", "_ShadowRampRow", "_RampIdMap", "_CastShadowAmount", "_SkirtShadowReceive", "_ShadowTerminatorFade", "_EdgeSmooth", "_ShadowPattern", "_ShadowPatternColor", "_ShadowPatternDensity", "_ShadowPatternWidth", "_MangaStyle", "_MangaSpacing", "_MangaAngle", "_MangaWidth" }),
             ("アニメ塗り (日本のアニメ調)", new[] { "_IllustrationMode", "_IllustrationCut", "_IllustrationDepth", "_IllustrationLight", "_AnimeMode", "_AnimeHardness", "_AnimeShadowHue", "_AnimeShadowSat", "_AnimeShadowValue", "_AnimeEdgeColor", "_AnimeEdgeWidth", "_AnimeFlatLight", "_AnimeFlatNormal", "_AnimeFlatTexture", "_AnimeFlatMip", "_AnimeNoGloss" }),
             ("SSS (肌・薄肉の血色と透け)", new[] { "_UseSss", "_SssColor", "_SssEdgeWidth", "_SssShadowBleed", "_SssTranslucency", "_SssDistortion", "_SssPower", "_SssFrontScatter", "_ThicknessMap" }),
             ("顔", new[] { "_FaceShading", "_FaceSphere", "_FaceCylinder", "_UseFaceSdf", "_FaceSdfTex", "_FaceSdfPitch", "_FaceSdfIgnoreShadow" }),
-            ("瞳 (奥行き・ハイライト・うるうる・きらめき)", new[] { "_UseEye", "_EyeRect1", "_EyeRect2", "_EyeParallax", "_EyeOffset", "_EyeLimit", "_EyeHighlightColor", "_EyeHighlightPos", "_EyeHighlightSize", "_EyeWet", "_EyeSparkleColor", "_EyeSparkleScale", "_EyeSparkleSpeed", "_EyeSparkleOrbit", "_EyeIrisRadius", "_EyeLidShadowColor", "_EyeLidShadowWidth", "_EyeLidShadowSoft", "_EyeCausticColor", "_EyeCausticSize" }),
+            ("瞳 (奥行き・ハイライト・うるうる・きらめき)", new[] { "_UseEye", "_EyeRect1", "_EyeRect2", "_EyeParallax", "_EyeCornea", "_EyeCorneaReflect", "_EyeCorneaSize", "_EyeOffset", "_EyeLimit", "_EyeHighlightColor", "_EyeHighlightPos", "_EyeHighlightSize", "_EyeWet", "_EyeSparkleColor", "_EyeSparkleScale", "_EyeSparkleSpeed", "_EyeSparkleOrbit", "_EyeIrisRadius", "_EyeLidShadowColor", "_EyeLidShadowWidth", "_EyeLidShadowSoft", "_EyeCausticColor", "_EyeCausticSize" }),
             ("頬染め (照れ)", new[] { "_BlushAmount", "_BlushColor", "_BlushUV", "_BlushSize", "_BlushSoft", "_BlushLines", "_FaceGloom", "_FaceGloomColor", "_FaceGloomTop", "_FaceGloomBottom" }),
             ("毛先のグラデーション", new[] { "_TipColor", "_TipAxis", "_TipStart", "_TipEnd" }),
             ("髪の揺れ", new[] { "_HairSway" }),
@@ -54,6 +55,7 @@ namespace GalaxyToon
             if (title.StartsWith("色調補正")) return Kw("_COLORADJUST");
             if (title.StartsWith("金属")) return Kw("_GLOSSY");
             if (title.StartsWith("トライプラナー")) return Kw("_TRIPLANAR");
+            if (title.StartsWith("近づくほど")) return Kw("_MICRO");
             if (title.StartsWith("ラメ")) return Kw("_GLITTER", "_REFRACTION");
             if (title.StartsWith("瞳")) return Kw("_EYE");
             if (title.StartsWith("SSS")) return Kw("_SSS");
@@ -408,7 +410,7 @@ namespace GalaxyToon
         {
             "_SHADOW_RAMP", "_GALAXY_FX", "_DISSOLVE", "_DEPTH_RIM", "_CREVICE_AO", "_CONTACT_SHADOW", "_FACE_SDF", "_ANIME", "_TRIPLANAR", "_NORMALMAP", "_METALLICGLOSSMAP",
             "_EMISSION2", "_SHADOW2ND", "_GLOSSY", "_ADDLIGHT", "_MATCAP", "_SHADOW3RD", "_ANISOTROPY", "_BACKLIGHT", "_MATCAP2", "_NORMALMAP2", "_LAYER1", "_LAYER2", "_LAYER3",
-            "_HAIR_SHADOW", "_GLITTER", "_REFRACTION", "_NEAR_FADE", "_NET_DENT", "_SSS", "_SHEER",
+            "_HAIR_SHADOW", "_GLITTER", "_MICRO", "_REFRACTION", "_NEAR_FADE", "_NET_DENT", "_SSS", "_SHEER",
         };
 
         private static void SetKeyword(Material material, string keyword, bool on)
@@ -431,7 +433,9 @@ namespace GalaxyToon
             int baseQueue = (int)(transparent ? RenderQueue.Transparent : cutout ? RenderQueue.AlphaTest : RenderQueue.Geometry);
             bool stencilReader = material.GetFloat("_StencilComp") == (float)CompareFunction.NotEqual && !transparent;
             int offset = material.HasProperty("_QueueOffset") ? Mathf.RoundToInt(material.GetFloat("_QueueOffset")) : 0;
-            material.renderQueue = baseQueue + (stencilReader ? 1 : 0) + offset; // ステンシルで「透かす」側は書き込む側の後に、重ねた文字・デカールは「描画順のずらし」ぶん後に描く
+            // 顔の肌は先に描く。後だと、顔の後ろに隠れる髪・頭の中まで全部塗ることになる
+            bool faceFirst = !transparent && !stencilReader && offset == 0 && (material.GetFloat("_FaceShading") > 0f || material.GetFloat("_FaceSphere") > 0f);
+            material.renderQueue = baseQueue + (stencilReader ? 1 : 0) + offset - (faceFirst ? 10 : 0); // ステンシルで「透かす」側は書き込む側の後に、重ねた文字・デカールは「描画順のずらし」ぶん後に描く
             // テクスチャが入っているときだけ使う機能(入っていなければ計算しない)
             SetKeyword(material, "_SHADOW_RAMP", material.GetTexture("_ShadowRampTex") != null);
             // ランプの部位分け・ハイライトのランプはキーワードを増やさず値で切り替える(切り替えでコンパイルが走らない)
@@ -470,6 +474,7 @@ namespace GalaxyToon
             for (int i = 1; i <= 3; i++) SetKeyword(material, "_LAYER" + i, material.GetTexture($"_Layer{i}Tex") != null);
             SetKeyword(material, "_HAIR_SHADOW", material.GetFloat("_HairShadowReceive") > 0f);
             SetKeyword(material, "_EYE", material.GetFloat("_UseEye") > 0.5f);
+            if (material.HasProperty("_MicroKind")) SetKeyword(material, "_MICRO", material.GetFloat("_MicroKind") > 0.5f && material.GetFloat("_MicroStrength") > 0f);
             SetKeyword(material, "_GLITTER", material.GetColor("_GlitterTint").a > 0f);
             SetKeyword(material, "_REFRACTION", transparent && material.GetFloat("_RefractionStrength") > 0f);
             SetKeyword(material, "_NEAR_FADE", material.GetFloat("_UseNearFade") > 0.5f);

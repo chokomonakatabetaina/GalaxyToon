@@ -59,6 +59,8 @@ Choosing a render mode automatically sets blending, ZWrite, the render queue, an
 
 Set text, decals, and stickers layered on the same surface to **+1**. They are drawn after the surface below and no longer disappear into it. The range is -5 to +5.
 
+Materials that use face shading (cylinder or sphere normals) are drawn 10 earlier automatically when the offset is 0. Hair hidden behind the face is then skipped, which makes close-ups cheaper.
+
 ---
 
 ## Presets

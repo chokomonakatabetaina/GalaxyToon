@@ -391,6 +391,9 @@ CBUFFER_START(UnityPerMaterial)
     float4 _EyeRect1;
     float4 _EyeRect2;
     half _EyeParallax;
+    half _EyeCornea;
+    half _EyeCorneaReflect;
+    half _EyeCorneaSize;
     float4 _EyeOffset;
     half _EyeLimit;
     half4 _EyeHighlightColor;
@@ -489,6 +492,23 @@ CBUFFER_START(UnityPerMaterial)
     half _AnimeFlatTexture;
     half _AnimeFlatMip;
     half _AnimeNoGloss;
+    half _MicroKind;
+    half _MicroStrength;
+    half _MicroScale;
+    half _MicroWeave;
+    half _MicroDepth;
+    half _MicroPrints;
+    float4 _MicroUvMeters;
+    float4 _MicroPad0;
+    float4 _MicroPad1;
+    float4 _MicroPad2;
+    float4 _MicroPad3;
+    float4 _MicroPad4;
+    float4 _MicroPad5;
+    float4 _MicroPad6;
+    float4 _MicroPad7;
+    float4 _MicroPad8;
+    float4 _MicroPad9;
 CBUFFER_END
 
 #include "GalaxyToonGlobals.hlsl"

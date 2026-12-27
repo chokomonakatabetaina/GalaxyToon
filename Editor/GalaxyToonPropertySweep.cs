@@ -22,6 +22,7 @@ namespace GalaxyToon.Editor
             "_StencilRef", "_StencilComp", "_StencilPass", "_StencilFail", "_StencilZFail", "_StencilReadMask", "_StencilWriteMask",
             "_BakedSteps",                                   // ライトマップを焼いた背景だけ
             "_BackFaceColor", "_BackFaceShade",               // 裏の見える物(板・開いた形)が要る
+            "_MicroKind", "_MicroStrength", "_MicroScale", "_MicroWeave", "_MicroDepth", "_MicroPrints", "_MicroUvMeters", // 数 cm まで寄らないと出ない
             "_CastShadowAmount", "_ShadowTerminatorFade", "_FaceSdfIgnoreShadow", // 他の物が落とす影(シャドウマップ)が要る
             "_HairSway",                                     // GalaxyToonHairSway が毎フレーム入れる値と組み合わせて動く
             "_HairShadowCast", "_HairShadowReceive", "_HairShadowDistance", "_HairShadowBias", "_HairShadowSoftness", // GalaxyHairShadowFeature が要る
