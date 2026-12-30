@@ -24,6 +24,7 @@ namespace GalaxyToon.Editor
             "_BackFaceColor", "_BackFaceShade",               // 裏の見える物(板・開いた形)が要る
             "_MicroKind", "_MicroStrength", "_MicroScale", "_MicroWeave", "_MicroDepth", "_MicroPrints", "_MicroUvMeters", // 数 cm まで寄らないと出ない
             "_CastShadowAmount", "_ShadowTerminatorFade", "_FaceSdfIgnoreShadow", // 他の物が落とす影(シャドウマップ)が要る
+            "_RingBandThickness", "_RingBandBlurTop", "_RingBandBlurBottom", "_RingBandShift", "_RingBandDensity", "_RingBandSway", "_RingBandStyle", "_RingBandGap", "_RingBandTip", "_RingBandIrregular", "_RingBandArch", "_RingBandAngle", "_RingBandLightFollow", "_RingBandShadowKeep", "_RingBandSideFade", "_RingBandViewFollow", "_RingBandHeadLock", "_RingBandStrand", "_RingBandNormal", "_RingBandBaseMix", "_RingBandBlend", "_RingBandVertical", "_RingBandTopColor", "_RingBandBottomColor", "_RingBandHorizontal", "_RingBandLeftColor", "_RingBandMidColor", "_RingBandRightColor", "_RingBandOffset", "_RingBandMask", "_RingBandMaskChannel", "_RingBandMaskUV", "_RingBandMaskInvert", // GalaxyToonFace が頭の向きを入れる髪だけ
             "_HairSway",                                     // GalaxyToonHairSway が毎フレーム入れる値と組み合わせて動く
             "_HairShadowCast", "_HairShadowReceive", "_HairShadowDistance", "_HairShadowBias", "_HairShadowSoftness", // GalaxyHairShadowFeature が要る
             "_OutlineNearClamp",                              // カメラが 1m より近いときだけ

@@ -29,6 +29,7 @@ GalaxyToon の機能を、画面ごと・機能ごとに説明します。導入
 ## 画面の効果・音・Volume
 
 - [画面の効果・音・Volume](rendering.md) — Galaxy Screen Line / Glow / Paint / Character Shadow / Toon Volume / Audio React
+- [水（Galaxy Water）](water.md) — キャラが入れる水面・波紋・泡・水中・濡れて乾く体
 
 ## エディタツール
 
@@ -38,6 +39,10 @@ GalaxyToon の機能を、画面ごと・機能ごとに説明します。導入
 
 **足した項目**
 
+- **天使の輪の「頭の帯」**: 頭の向きと位置から描くので、束が分かれた髪でも一続きの帯になります → [ハイライト・リム・発光](shader-highlight.md)
+- **Galaxy Water**: キャラが入れる水面。浸かった所が濡れて、出ると乾きます → [水](water.md)
+- **瞳の角膜**: 透明なふくらみで瞳が奥に沈んで見え、まわりの景色と光が映ります → [顔・瞳・髪](shader-face-hair.md)
+- **近づくほど現れる細部**: 肌のきめ・布の糸・髪の筋・瞳の繊維が、近づいたときだけ出ます → [ハイライト・リム・発光](shader-highlight.md#近づくほど現れる細部)
 - **裏面の色 / 裏面を影にする**: マントやスカートの裏地を別の色・影の側にします → [基本・ライト・影](shader-basic.md)
 - **立体感を影の境目に出す強さ**: ノーマルマップの凹凸をハイライトだけに出し、影の形はなめらかに保てます → [基本・ライト・影](shader-basic.md)
 - **縁の光のマスク**、マットキャップ 2枚目の **Screen / Replace** → [ハイライト・リム・発光](shader-highlight.md)

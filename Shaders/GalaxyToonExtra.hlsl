@@ -305,7 +305,7 @@ half3 GalaxyGlitter(float2 uv, half3 normal, float3 tangent, float3 bitangent, h
 {
     float2 p = uv * _GlitterScale;
     // 遠くではマスが 1 画素より細かくなり、画素ごとに別の粒に当たって砂嵐のようにちらつく。
-    // 粒の幅が 2 画素より小さくならないよう、マスを 2 倍・4 倍…に広げ、段の間は混ぜる(近くは今までどおり)
+    // 粒の幅が 2 画素より小さくならないよう、マスを 2 倍・4 倍…に広げ、段の間は混ぜる(近くでは広げない)
     float level = max(log2(max(length(ddx(p)), length(ddy(p))) / _GlitterSize), 0.0); // 画面の変化は、マスクでの分岐より前に取る
     half mask = SAMPLE_TEXTURE2D(_GlitterMask, sampler_linear_repeat, uv).r;
     if (mask <= 0.001h) return 0;

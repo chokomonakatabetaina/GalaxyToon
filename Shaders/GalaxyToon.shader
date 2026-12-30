@@ -10,7 +10,7 @@ Shader "GalaxyShader/Toon"
         [MainTexture] _BaseMap("メインテクスチャ", 2D) = "white" {}
         [MainColor] _BaseColor("メインカラー", Color) = (1, 1, 1, 1)
         _Cutoff("切り抜きのしきい値", Range(0, 1)) = 0.5
-        // 切り抜きの縁(髪の毛先など)を、MSAA のサンプルの数だけ段にしてなめらかにする(MSAA がオフなら今までどおりの切り抜き)。描画モードが「切り抜き」のとき自動でオン
+        // 切り抜きの縁(髪の毛先など)を、MSAA のサンプルの数だけ段にしてなめらかにする(MSAA がオフならふつうの切り抜き)。描画モードが「切り抜き」のとき自動でオン
         [HideInInspector] _AlphaToMask("切り抜きの縁をなめらかに (アルファ・トゥ・カバレッジ)", Float) = 0
         // ---- 描画設定(GalaxyToonGUI の「描画モード」「描画する面」が書き換える)
         [HideInInspector] _Cull("描画する面", Float) = 2
@@ -191,7 +191,7 @@ Shader "GalaxyShader/Toon"
         [HideInInspector] _HairSwayPivotPrev("髪の揺れ: 前のフレームの支点", Vector) = (0, 0, 0, 0)
         [HideInInspector] _HairSwayPivot("髪の揺れ: 支点", Vector) = (0, 0, 0, 0)
         [HideInInspector] _HairSwayUp("髪の揺れ: 上", Vector) = (0, 1, 0, 0)
-        // 平面化(2D アニメ風の平らな見え方。使う側(GalaxyToon Studio など)が Renderer ごと・カメラごとに MaterialPropertyBlock で入れる)
+        // 平面化(2D アニメ風の平らな見え方。使う側のスクリプトが Renderer ごと・カメラごとに MaterialPropertyBlock で入れる)
         [HideInInspector] _Flatten0("平面化 範囲1 (xyz=中心 w=半径 m)", Vector) = (0, 0, 0, 0)
         [HideInInspector] _Flatten1("平面化 範囲2", Vector) = (0, 0, 0, 0)
         [HideInInspector] _Flatten2("平面化 範囲3", Vector) = (0, 0, 0, 0)
@@ -236,7 +236,7 @@ Shader "GalaxyShader/Toon"
         [HDR] _Aniso2Color("天使の輪 2本目の色 (A=強さ。サブの細いハイライト帯)", Color) = (1, 1, 1, 0)
         _Aniso2Shift("天使の輪 2本目の位置ずらし", Range(-1, 1)) = 0.18
         _Aniso2Sharpness("天使の輪 2本目の細さ", Range(1, 200)) = 90
-        [Enum(Anisotropic, 0, MatCap, 1, UV2Band, 2, HairMapR, 3, VertexRing, 4)] _RingMode("天使の輪の作り方 (異方性=髪の流れと光 / マットキャップ=見る向きで決まる輪 / UV2 の帯=メッシュの 2 番目の UV で帯を引く / 髪の陰影マップの R=異方性の輪を描いた範囲だけに出す / 頂点の輪=UV4 の x に持たせた範囲だけに出す)", Float) = 0
+        [Enum(Anisotropic, 0, MatCap, 1, UV2Band, 2, HairMapR, 3, VertexRing, 4, HeadBand, 5)] _RingMode("天使の輪の作り方 (頭の帯=頭の向きに合わせた帯を毛束の形で切る / 異方性=髪の流れと光 / マットキャップ=見る向きで決まる輪 / UV2 の帯=メッシュの 2 番目の UV で帯を引く / 髪の陰影マップの R=異方性の輪を描いた範囲だけに出す / 頂点の輪=UV4 の x に持たせた範囲だけに出す)", Float) = 0
         [HideInInspector] _HairLookRealism("髪の質感 (-1=未使用、0〜1=リアル寄り)", Float) = -1
         [ToggleUI] _HairMapOn("髪の陰影マップ (HM) を使う", Float) = 0
         [NoScaleOffset] _HairMap("髪の陰影マップ (HM。G=束の影: 暗いほど影 / R=天使の輪の範囲。リニアで読む)", 2D) = "gray" {}
@@ -246,6 +246,42 @@ Shader "GalaxyShader/Toon"
         [NoScaleOffset] _RingTex("天使の輪の画像 (マットキャップ: 輪を描いた球 / UV2 の帯: 縦に帯の濃さ)", 2D) = "black" {}
         _RingOffset("天使の輪の位置 (マットキャップ・UV2 の帯)", Range(-1, 1)) = 0
         _RingViewShift("見る高さで帯をずらす量 (UV2 の帯)", Range(-1, 1)) = 0.3
+        _RingBandThickness("帯の太さ", Range(0.01, 1)) = 0.18
+        _RingBandBlurTop("帯の上側のぼかし", Range(0, 1)) = 0.4
+        _RingBandBlurBottom("帯の下側のぼかし", Range(0, 1)) = 0.8
+        _RingBandShift("帯の位置 (0=頭の中心の高さ 1=頭のてっぺん)", Range(-1, 1)) = 0.4
+        _RingBandDensity("毛束の数 (頭 1 周あたり)", Range(1, 150)) = 40
+        _RingBandSway("毛束の上下のゆれ", Range(0, 1)) = 0.26
+        [Enum(Wave, 0, Peak, 1, Step, 2, Slant, 3)] _RingBandStyle("毛束の形 (波・山・段・斜め)", Float) = 0
+        _RingBandGap("毛束の途切れ (すき間)", Range(0, 1)) = 0.3
+        _RingBandTip("毛束の下端のとがり", Range(0, 1)) = 0
+        _RingBandIrregular("毛束の不ぞろい", Range(0, 1)) = 0.4
+        _RingBandArch("帯の反り (+=横が下がる -=横が上がる)", Range(-1, 1)) = 0
+        _RingBandAngle("帯の傾き (度)", Range(-45, 45)) = 0
+        _RingBandLightFollow("光に合わせて明るさを変える (帯の場所は動かない)", Range(0, 1)) = 0.6
+        _RingBandShadowKeep("影の中でも残す", Range(0, 1)) = 0.1
+        _RingBandSideFade("横と後ろで消す", Range(0, 1)) = 0.25
+        _RingBandViewFollow("見る高さで上下に動かす", Range(-1, 1)) = 0.1
+        _RingBandHeadLock("頭の正面に固定 (0=見る向きについてくる)", Range(0, 1)) = 0.7
+        _RingBandStrand("実際の毛束の凹凸に合わせる", Range(0, 1)) = 0.4
+        _RingBandNormal("ノーマルマップを反映", Range(0, 1)) = 0
+        _RingBandBaseMix("髪の色を混ぜる", Range(0, 1)) = 0.3
+        [Enum(Add, 0, Screen, 1, Brighten, 2, Replace, 3)] _RingBandBlend("重ね方", Float) = 1
+        [ToggleUI] _RingBandVertical("縦のグラデーションを使う", Float) = 0
+        _RingBandTopColor("縦のグラデーション 上", Color) = (1, 1, 1, 1)
+        _RingBandBottomColor("縦のグラデーション 下", Color) = (1, 0.88, 0.8, 1)
+        [ToggleUI] _RingBandHorizontal("横のグラデーションを使う", Float) = 0
+        _RingBandLeftColor("横のグラデーション 左 (画面から見て)", Color) = (1, 0.8, 0.9, 1)
+        _RingBandMidColor("横のグラデーション 中央", Color) = (1, 1, 1, 1)
+        _RingBandRightColor("横のグラデーション 右 (画面から見て)", Color) = (0.85, 0.85, 1, 1)
+        _RingBandOffset("帯の基準の中心をずらす (X=上 Y=前。m)", Vector) = (0, 0, 0, 0)
+        [NoScaleOffset] _RingBandMask("帯のマスク", 2D) = "white" {}
+        [Enum(R, 0, G, 1, B, 2, A, 3, Luminance, 4)] _RingBandMaskChannel("帯のマスクのチャンネル", Float) = 0
+        [Enum(UV0, 0, UV1, 1)] _RingBandMaskUV("帯のマスクの UV", Float) = 0
+        [ToggleUI] _RingBandMaskInvert("帯のマスクを反転", Float) = 0
+        [HideInInspector] _RingBandCenter("_RingBandCenter", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _RingBandUp("_RingBandUp", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _RingBandForward("_RingBandForward", Vector) = (0, 0, 0, 0)
         [ToggleUI] _AnisoUseRamp("天使の輪もハイライトのランプで形を決める", Float) = 0
         _HairWet("濡れ髪 (濡れたとき毛が束になり、束の間が暗く、天使の輪が細く鋭く。量は「濡れ」)", Range(0, 1)) = 0
         _HairWetClumps("濡れ髪 束の細かさ (UV 1 あたり)", Range(2, 200)) = 40
@@ -366,7 +402,7 @@ Shader "GalaxyShader/Toon"
         _RimShadePower("リムシェードの鋭さ", Range(0.5, 10)) = 3
         _RimDarkEdge("リムシェードの境界", Range(0, 1)) = 0.5
         _RimDarkSoft("リムシェードのぼかし", Range(0.001, 1)) = 0.15
-        _RimDepthSoft("深度リムのやわらかさ (0=今までどおりの 2 値)", Range(0, 1)) = 0
+        _RimDepthSoft("深度リムのやわらかさ (0=くっきりした 2 値)", Range(0, 1)) = 0
         [ToggleUI] _MatCapViewFix("マットキャップの歪みを補正 (画面の端でも正しい)", Float) = 0
         [ToggleUI] _MatCapNoRoll("マットキャップをカメラの傾きに合わせない", Float) = 0
         [NoScaleOffset] _MatCapMask("マットキャップのマスク (R)", 2D) = "white" {}
@@ -529,7 +565,7 @@ Shader "GalaxyShader/Toon"
         _OutlineCenterBoost("画面の中心ほど太く (中心で太さに足す割合。0=しない)", Range(0, 2)) = 0
         _OutlineCenterRadius("画面の中心ほど太くの範囲 (画面の半分の長さに対する割合)", Range(0.1, 1.5)) = 0.8
 
-        // アニメ塗り (日本のアニメ調。OFF のときは今までと同じ)
+        // アニメ塗り (日本のアニメ調)
         [Enum(Standard,0,FullCel,1,Anime,2)] _IllustrationMode("描画モード (標準・完全セル・アニメ)", Float) = 0
         _IllustrationCut("アニメの影の境界", Range(-1, 1)) = 0
         _IllustrationDepth("アニメの影の濃さ", Range(0, 2)) = 0.6

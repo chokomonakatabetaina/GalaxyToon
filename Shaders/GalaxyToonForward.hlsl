@@ -20,6 +20,7 @@
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl" // _HAIR_SHADOW のときは GalaxyToonExtra.hlsl が読む
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
 #include "GalaxyToonFx.hlsl"    // 濡れ・汗・液体・泡・雨・汚れ・傷(ハッシュ関数もここ)
+#include "GalaxyToonWet.hlsl"   // 水に入って濡れた体(Fx のしずくの形を使う)
 #include "GalaxyToonExtra.hlsl" // 髪の影・頬染め・瞳・ラメ(Fx のハッシュ関数を使う)
 #include "GalaxyToonLayer.hlsl" // レイヤーテクスチャ・発光
 #include "GalaxyToonMicro.hlsl" // 近づくほど現れる細部(Extra の瞳の値を使う)
@@ -270,7 +271,7 @@ half GalaxyFaceSdfLambert(float2 uv, half3 lightDir, float3 faceForward)
     // * 4.0 で急峻に切らずそのまま 0〜1 のソフトな距離値として返すことで、後の GalaxyToonShade の _Shade1Edge / _Shade1Soft がそのまま効くようにする
     half lightY = (half)dot(lightDir, faceUp);
     // 上からの光では上乗せを小さくする(0.12)。下からと同じ 0.45 だと、高い光では顔のどこも影の境界を下回れず、影マップの形が出ない。
-    // 鼻の影を焼く側(GalaxyToonStudio)が同じ 0.12 で打ち消すので、変えるときは両方を変える
+    // 影マップに鼻の影などを焼き足すツールは、同じ 0.12 で打ち消す前提。変えると、焼いた影の位置がずれる
     half pitchOffset = lightY * _FaceSdfPitch * (lightY > 0.0h ? 0.12h : 0.45h);
     // しきい値と光の角度が同じ所を、ちょうど影1の境界(_Shade1Edge)にする。0.5 を足すと、境界が 0.5 でない顔(ほかのシェーダーから移すと 0.86 など)では、
     // 影マップの形と関係なく顔の大半が影になる(境界が低いと逆に影が出ない)
@@ -279,7 +280,7 @@ half GalaxyFaceSdfLambert(float2 uv, half3 lightDir, float3 faceForward)
     // 真上・真下に近い光(水平の成分が小さい)は、水平の向き(左右・前後)がほとんど決まらないので、上下の向きだけで決める。
     // _FaceSdfPitch が 0 でも、ほぼ真上・真下の光では前からの光とみなさない(真下からの光で顔が明るくならない)
     // 上からの光は、水平の向きが決まらなくなる真上の近く(仰角 約 81° から上)だけ切り替える。もっと手前から切り替えると、
-    // スタジオのふつうの高い光で影マップが使われず、顔じゅうが明るくなる。下からの光は今までどおり _FaceSdfPitch でも切り替える
+    // 斜め上からのふつうの光で影マップが使われず、顔じゅうが明るくなる。下からの光は _FaceSdfPitch でも切り替える
     half vertical = max(saturate((1.0h - (half)horizLen) * _FaceSdfPitch) * step(lightY, 0.0h), smoothstep(0.15h, 0.02h, (half)horizLen));
     return lerp(raw, verticalFallback, vertical);
 }
@@ -733,6 +734,8 @@ void GalaxyApplyHairRing(inout half3 color, Varyings input, half3 normal, float3
     }
 }
 
+#include "GalaxyToonHairBand.hlsl"
+
 // 主光源による質感は通常描画とアニメの髪で共用する。
 void GalaxyApplySpecular(inout half3 color, Varyings input, half nh, half lit1, half3 lightColor,
     half4 ilm, float rampRowV, half3 extraSpecular)
@@ -964,7 +967,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
             half3 keyDir, keyColor;
             half unusedShadow;
             GalaxyToonMainLight(input.positionWS, keyDir, keyColor, unusedShadow);
-            // Studio で髪の質感を有効にしたときだけ、髪の影用法線と束のマップを使う。
+            // 髪の質感(_HairLookRealism)が 0 以上のときだけ、髪の影用法線と束のマップを使う。
             bool hairLook = _HairLookRealism >= 0.0h;
             half3 inkNormal = normal;
             if (hairLook && dot(input.shadowNormalWS, input.shadowNormalWS) > 0.25)
@@ -1029,7 +1032,9 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
                     highlights += inkWet * _WetGloss * GalaxyTooning(nh, 0.985h, 0.03h) * inkClump;
                 albedo.rgb += highlights;
             }
-            if (_ANISOTROPY)
+            if (_ANISOTROPY && _RingMode > 4.5h)
+                GalaxyApplyHairBand(albedo.rgb, input, albedo.rgb, normal, viewDir, keyDir, whiteLight, inkLit, inkWet, inkClump);
+            else if (_ANISOTROPY)
                 GalaxyApplyHairRing(albedo.rgb, input, normal, tangent, bitangent, viewDir, inkHalfDir,
                     whiteLight, inkLit, ringMask, GalaxyRampRowV(input.uv), inkWet, inkClump);
             albedo.rgb *= lerp(half3(1, 1, 1), keyColor, _IllustrationLight);
@@ -1102,6 +1107,27 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         albedo.rgb = lerp(albedo.rgb, _RustColor.rgb * lerp(0.55h, 1.3h, fx.rustTone), fx.rust * _RustColor.a); // 錆び(粒で濃淡)
         albedo.rgb = lerp(albedo.rgb, _DirtColor.rgb, fx.dirt * _DirtColor.a);         // 汚れ・すす
         albedo.rgb = lerp(albedo.rgb, _ScratchColor.rgb, fx.scratch * _ScratchColor.a); // 傷(下地が見える)
+    }
+
+    // 水に入って濡れた体: 自分の色で濃くし、水の膜のつやと、流れ落ちるしずくを足す
+    bool wetBody = _GalaxyWetBody.z > 0.001;
+    UNITY_BRANCH if (wetBody)
+    {
+        GalaxyWetResult wet = GalaxyWet(input.uv, input.positionWS);
+        albedo.rgb *= lerp(half3(1, 1, 1), pow(max(albedo.rgb, 1e-3h), 0.45h) * 0.95h, wet.dark);
+        if (_ANISOTROPY)
+        {
+            half soaked = wet.gloss * 0.85h;
+            half clump = GalaxyWetClumps(albedo.rgb, input, soaked);
+            hairClump = hairWet > soaked ? hairClump : clump;
+            hairWet = max(hairWet, soaked);
+        }
+        normal = GalaxyBumpFromHeight(normal, input.positionWS, wet.drops.x, 0.004);
+        fx.wet = max(fx.wet, wet.dark);
+        fx.gloss = saturate(fx.gloss + wet.gloss * 0.7h + (half)wet.drops.x);
+        fx.dropHighlight = max(fx.dropHighlight, (half)wet.drops.y);
+        fx.dropRim = max(fx.dropRim, (half)wet.drops.z);
+        fx.dropCaustic = max(fx.dropCaustic, (half)wet.drops.w);
     }
 
     // レイヤーテクスチャ(模様・光の帯など)。影を受けない(光る)ものは layerGlow に分け、最後に発光として足す
@@ -1370,7 +1396,11 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     }
     }
 
-    if (_ANISOTROPY)
+    if (_ANISOTROPY && _RingMode > 4.5h)
+    {
+        GalaxyApplyHairBand(color, input, albedo.rgb, normal, viewDir, lightDir, lightColor, lit1, hairWet, hairClump);
+    }
+    else if (_ANISOTROPY)
     {
         GalaxyApplyHairRing(color, input, normal, tangent, bitangent, viewDir, halfDir,
             lightColor, lit1, hairMapR, rampRowV, hairWet, hairClump);
@@ -1405,7 +1435,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
         color += GalaxyGlitter(input.uv, normal, tangent, bitangent, viewDir, lightDir) * lightColor * lerp(1.0h, lit1, _GlitterShadeMask);
     }
 
-    if (_GALAXY_FX)
+    if (_GALAXY_FX || wetBody)
     {
     {
         // 濡れ・汗・液体のつや: 小さく鋭いハイライト + 縁のてかり(影の側でも少し光る)

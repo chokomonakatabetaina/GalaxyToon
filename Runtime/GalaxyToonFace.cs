@@ -42,6 +42,12 @@ namespace GalaxyToon
         private static readonly int PerspectiveRemovalId = Shader.PropertyToID("_PerspectiveRemoval");
         private static readonly int PerspectiveCenterId = Shader.PropertyToID("_PerspectiveCenter");
         private readonly List<Renderer> perspectiveRenderers = new List<Renderer>();
+        // 頭の帯(_RingMode = 5)のマテリアルを持つ髪
+        private static readonly int RingModeId = Shader.PropertyToID("_RingMode");
+        private static readonly int RingBandCenterId = Shader.PropertyToID("_RingBandCenter");
+        private static readonly int RingBandUpId = Shader.PropertyToID("_RingBandUp");
+        private static readonly int RingBandForwardId = Shader.PropertyToID("_RingBandForward");
+        private readonly List<Renderer> ringBandRenderers = new List<Renderer>();
         private float nextTipScan;
         private MaterialPropertyBlock tipBlock;
 
@@ -80,6 +86,7 @@ namespace GalaxyToon
                 tipRenderers.Clear();
                 perspectiveRenderers.Clear();
                 headForwardRenderers.Clear();
+                ringBandRenderers.Clear();
                 faces.Clear();
                 bodyRenderers.Clear();
                 foreach (Renderer r in faceRenderers) if (r != null) faces.Add(r);
@@ -94,6 +101,8 @@ namespace GalaxyToon
                             if (m != null && m.HasProperty(UseFaceSdfId) && m.GetFloat(UseFaceSdfId) > 0f) { bodyRenderers.Add(r); break; }
                     foreach (Material m in r.sharedMaterials)
                         if (m != null && m.HasProperty(AmbientHeadSplitId) && m.GetFloat(AmbientHeadSplitId) > 0.001f) { headForwardRenderers.Add(r); break; }
+                    foreach (Material m in r.sharedMaterials)
+                        if (m != null && m.HasProperty(RingBandCenterId) && m.GetFloat(RingModeId) > 4.5f) { ringBandRenderers.Add(r); break; }
                     foreach (Material m in r.sharedMaterials)
                         if (m != null && m.HasProperty(TipAxisId) && m.GetFloat(TipAxisId) > 1.5f && m.HasProperty(TipColorId) && m.GetColor(TipColorId).a > 0.001f) { tipRenderers.Add(r); break; }
                     foreach (Material m in r.sharedMaterials)
@@ -132,6 +141,9 @@ namespace GalaxyToon
             }
         }
 
+        /// <summary>対象の Renderer を次の LateUpdate で探し直す(マテリアルの作り方を変えた直後に使う)。</summary>
+        public void Rescan() => nextTipScan = 0f;
+
         private void Start() => Setup();
 
         /// <summary>有効な顔(キャラ)。空なら髪の影の描画(GalaxyHairShadow)を丸ごと省く(キャラがいない場面の負荷を 0 に)。</summary>
@@ -149,7 +161,7 @@ namespace GalaxyToon
                 if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
                 if (head == null)
                     foreach (Transform t in GetComponentsInChildren<Transform>(true))
-                        if (t.name.EndsWith("Head") && t.GetComponent<Renderer>() == null) { head = t; break; } // Swap_Head などのメッシュは除く
+                        if (t.name.EndsWith("Head") && t.GetComponent<Renderer>() == null) { head = t; break; } // 名前が Head で終わるメッシュは除く
             }
             nextTipScan = 0f; // 対象の Renderer は、次の LateUpdate で探す
             if (head == null) { enabled = false; return; }
@@ -174,6 +186,15 @@ namespace GalaxyToon
                 if (r == null) continue;
                 r.GetPropertyBlock(block);
                 block.SetVector(HeadForwardId, new Vector4(forward.x, forward.y, forward.z, 1f));
+                r.SetPropertyBlock(block);
+            }
+            foreach (Renderer r in ringBandRenderers)
+            {
+                if (r == null) continue;
+                r.GetPropertyBlock(block);
+                block.SetVector(RingBandCenterId, new Vector4(center.x, center.y, center.z, 1f));
+                block.SetVector(RingBandUpId, up);
+                block.SetVector(RingBandForwardId, forward);
                 r.SetPropertyBlock(block);
             }
             foreach (Renderer r in faces)

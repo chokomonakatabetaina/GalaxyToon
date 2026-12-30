@@ -145,7 +145,7 @@ Inspector の「触れるとへこむ」をオンにし、触れるもの(カプ
 
 ### 天使の輪の作り方
 
-「異方性ハイライト」の「天使の輪の作り方」で、髪の流れと光で決まる輪(今まで)のほかに、マットキャップ(見る向きで決まる輪。`_RingTex` に輪を描いた球)と、UV2 の帯(2 番目の UV に沿った帯。見る高さでずれる)を選べます。
+「異方性ハイライト」の「天使の輪の作り方」で、髪の流れと光で決まる輪のほかに、頭の帯(頭の向きに合わせた帯を毛束の形に切る。**Galaxy Toon Face** が必要)と、マットキャップ(見る向きで決まる輪。`_RingTex` に輪を描いた球)と、UV2 の帯(2 番目の UV に沿った帯。見る高さでずれる)を選べます。
 
 ### 画面の効果(レンダラー機能)
 
@@ -179,6 +179,7 @@ TAA・STP・モーションブラー用の MotionVectors パスがあります(�
 | Galaxy Tongue Drip | 舌先から液を垂らす |
 | Galaxy Sticky Strings | 2 点の間に伸びて切れる糸を引く |
 | Galaxy Teleport | 転送・ワープで消える / 現れる / 服を入れ替える |
+| Galaxy Water | キャラが入れる水面。波紋・泡・水中の見え方と、浸かった所の濡れ・乾き([水](Documentation~/ja/water.md)) |
 | Galaxy Audio React | 鳴っている音を低音・中音・高音に分けて測り、発光・リム・輪郭線を音に合わせる |
 | Galaxy Hair Shadow Feature | 髪の影を描く URP Renderer Feature |
 | Galaxy Character Shadow / Screen Line / Glow / Paint / Toon Volume Feature | 画面の効果の URP Renderer Feature([画面の効果](#画面の効果レンダラー機能)) |
@@ -335,6 +336,7 @@ Inspector の各項目・プリセット・ツールの説明は [日本語ド�
 | [トゥーンの強化](Documentation~/ja/shader-toon-plus.md) | 光・影・リム・遠近・頂点カラー・接地影・星空・鼻線・パック型マスク・音 |
 | [形を変える・スクリプトから渡す値](Documentation~/ja/shader-shape.md) | ふくらむ / 脚に押される布 / 触れるとへこむ / スカートの影 / 後ろからの光 / 平面化 |
 | [画面の効果・音・Volume](Documentation~/ja/rendering.md) | Screen Line / Glow / Paint / Character Shadow / Toon Volume / Audio React |
+| [水](Documentation~/ja/water.md) | Galaxy Water(水面・水中・濡れて乾く体) |
 | [ファー](Documentation~/ja/shader-fur.md) | `GalaxyShader/ToonFur` |
 | [エディタツール](Documentation~/ja/editor-tools.md) | `Tools > GalaxyToon` メニューの全ツール |
 

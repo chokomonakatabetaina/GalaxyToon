@@ -31,6 +31,7 @@ Setting names are written as they appear when the Inspector language is set to *
 ## Screen Effects, Audio, Volume
 
 - [Screen Effects, Audio, Volume](rendering.md) — Galaxy Screen Line / Glow / Paint / Character Shadow / Toon Volume / Audio React
+- [Water (Galaxy Water)](water.md) — A surface characters can enter: ripples, foam, underwater view, bodies that get wet and dry
 
 ## Editor Tools
 
@@ -40,6 +41,10 @@ Setting names are written as they appear when the Inspector language is set to *
 
 **New properties**
 
+- **Head Band mode of the angel ring**: drawn from the head position and direction, so it stays continuous across separate hair strands → [Highlight, Rim, Emission](shader-highlight.md)
+- **Galaxy Water**: a water surface characters can enter; submerged parts get wet and dry afterwards → [Water](water.md)
+- **Cornea**: a clear bulge makes the iris look sunken and reflects the surroundings and the light → [Face, Eyes, Hair](shader-face-hair.md)
+- **Close-up detail**: skin texture, cloth yarns, hair strands, and iris fibers appear only when the camera gets close → [Highlight, Rim, Emission](shader-highlight.md#close-up-detail)
 - **Back Face Color / Shade the Back Faces**: give the lining of a cape or skirt its own color, or push it to the shadow side → [Basic, Lighting, Shadow](shader-basic.md)
 - **Bumps in the Shadow Border**: keep the shadow shape smooth while normal maps still affect highlights → [Basic, Lighting, Shadow](shader-basic.md)
 - **Edge Light Mask**, and **Screen / Replace** for the second MatCap → [Highlight, Rim, Emission](shader-highlight.md)

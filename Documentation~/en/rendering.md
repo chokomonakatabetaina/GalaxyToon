@@ -99,7 +99,7 @@ Measures the playing audio in low, mid, and high bands and writes the global `_G
 
 ## Galaxy Toon Light (per character)
 
-Since 1.0.2, putting a character in **Target** lights only that character (light direction, color, and brightness per character). Empty = all characters, as before. **Night** is the day/night ramp mix amount (Ramp Day / Night in Toon Plus).
+Since 1.0.2, putting a character in **Target** lights only that character (light direction, color, and brightness per character). Empty = all characters. **Night** is the day/night ramp mix amount (Ramp Day / Night in Toon Plus).
 
 ## Galaxy Toon Anime Lines (Inner Lines and Diffusion)
 

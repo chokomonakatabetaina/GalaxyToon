@@ -119,7 +119,7 @@ Turn on "Soft Touch" and pass contact capsules through a MaterialPropertyBlock (
 
 ### Angel ring modes
 
-Besides the anisotropic ring, the angel ring can come from a MatCap (`_RingTex`, decided by the view direction) or from a band along UV2 that shifts with the view height.
+Besides the anisotropic ring, the angel ring can come from a head band (aligned to the head direction and cut into strand shapes; needs **Galaxy Toon Face**), from a MatCap (`_RingTex`, decided by the view direction) or from a band along UV2 that shifts with the view height.
 
 ### Screen effects (renderer features)
 
@@ -151,6 +151,7 @@ Add them from `Add Component > GalaxyToon`.
 | Galaxy Tongue Drip | Drips liquid from the tongue tip |
 | Galaxy Sticky Strings | Stretchy strings between two points that snap and reconnect |
 | Galaxy Teleport | Vanish / appear / outfit swap with a teleport or warp effect |
+| Galaxy Water | A water surface characters can enter: ripples, foam, underwater view, and bodies that get wet and dry ([Water](Documentation~/en/water.md)) |
 | Galaxy Audio React | Measures the audio in low / mid / high bands and drives emission, rim, and outline width |
 | Galaxy Hair Shadow Feature | URP Renderer Feature for hair shadows |
 | Galaxy Character Shadow / Screen Line / Glow / Paint / Toon Volume Feature | URP Renderer Features for screen effects (see [Screen Effects, Audio, Volume](Documentation~/en/rendering.md)) |
@@ -306,6 +307,7 @@ Explanations of every Inspector setting, preset, and tool are in the [English do
 | [Toon Plus](Documentation~/en/shader-toon-plus.md) | Light, shadow, rim, perspective, vertex colors, contact shadow, starry sky, nose line, packed mask, audio |
 | [Shape Changes and Script Inputs](Documentation~/en/shader-shape.md) | Inflate / Leg Push / Soft Touch / Skirt Shadow / Back Light / Flatten |
 | [Screen Effects, Audio, Volume](Documentation~/en/rendering.md) | Screen Line / Glow / Paint / Character Shadow / Toon Volume / Audio React |
+| [Water](Documentation~/en/water.md) | Galaxy Water (surface, underwater view, wet and drying bodies) |
 | [Fur](Documentation~/en/shader-fur.md) | `GalaxyShader/ToonFur` |
 | [Editor Tools](Documentation~/en/editor-tools.md) | Every tool in the `Tools > GalaxyToon` menu |
 

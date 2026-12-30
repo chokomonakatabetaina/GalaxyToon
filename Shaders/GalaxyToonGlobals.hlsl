@@ -17,6 +17,8 @@ half3 GalaxyToonLightColor() { return GalaxyHasLocalLight() ? _GalaxyLocalLightC
 // 後ろからの光(逆光のリム。グローバル。使う側のスクリプトが設定。a=0 なら何もしない)。xyz=光の来る向き(ワールド)
 float4 _GalaxyBackLightDir;
 half4 _GalaxyBackLightColor; // rgb=色 a=強さ
+// 水に入って濡れた体(GalaxyWater が Renderer ごとに入れる。中身は GalaxyToonWet.hlsl)。x=部位の始まり y=部位の数 z=濡れの強さ w=いま水に入っている
+float4 _GalaxyWetBody;
 half _GalaxyShadeFade; // 影をどれだけ薄くするか(ビューアの影の強さ。0=そのまま 1=影なし)
 
 // キャラ専用のシャドウマップ(Galaxy Character Shadow Feature が入れる)。x=濃さ y=1 画素の大きさ z=ぼかし w=使うか

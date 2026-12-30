@@ -27,7 +27,7 @@ Section **Basic (Color / Normal)**: base color and surface bumps.
 | Detail Normal Map | A second normal map with fine bumps layered on the first. Can be tiled finely |
 | Detail Normal Strength | How strongly the detail normal map applies (0–2) |
 | Detail Normal Emboss | Brightens and darkens the fine bumps of the detail normal map according to the light direction (0–2). Weave and grain stay visible away from the shadow border |
-| Bumps in the Shadow Border | 1 is the same as before. At 0, the shadow shape stays smooth and bumps show only in highlights, rim, and reflections. Lower it when the shadow border looks jagged |
+| Bumps in the Shadow Border | At 1, bumps also shape the shadow. At 0, the shadow shape stays smooth and bumps show only in highlights, rim, and reflections. Lower it when the shadow border looks jagged |
 | Back Face Color | Gives surfaces seen from behind their own color (cape or skirt lining) when Render Face draws back faces. Alpha is strength; 0 is the same as the front |
 | Shade the Back Faces | Pushes surfaces seen from behind (inside of a skirt, inside of back hair) to the shadow side |
 | Occlusion (AO Map) | Darkness of crevices and overlaps. Darker areas fall into shadow more easily |
@@ -123,7 +123,7 @@ Splits lighting into up to three shadow steps.
 | Property | Description |
 |---|---|
 | Shadow Pattern Strength / Color / Density / Width | Diagonal lines stuck to the model inside shadows. Darker shadow = thicker lines; they follow the body as it moves |
-| Manga Style | Fill (as before), Hatching (diagonal lines; cross lines in darker areas), or Halftone (bigger dots where darker). Drawn in screen space |
+| Manga Style | Fill (flat color), Hatching (diagonal lines; cross lines in darker areas), or Halftone (bigger dots where darker). Drawn in screen space |
 | Manga Spacing / Angle | Spacing on screen (px) and angle (degrees) |
 | Manga Width | Hatching line width as a fraction of the spacing |
 
@@ -146,7 +146,7 @@ Section **Anime Shading (Japanese Anime Style)**. Turns on with the **Anime Shad
 
 | Setting | Description |
 |---|---|
-| Illustration Mode | **Standard**: as before<br>**FullCel**: shows the painted colors as they are. No lighting, shadows, reflections, or fog (layers and dissolve still apply)<br>**Anime**: adds a single shadow step from the main light to the painted colors. Materials using the SDF face shadow use its border |
+| Illustration Mode | **Standard**: normal rendering<br>**FullCel**: shows the painted colors as they are. No lighting, shadows, reflections, or fog (layers and dissolve still apply)<br>**Anime**: adds a single shadow step from the main light to the painted colors. Materials using the SDF face shadow use its border |
 | Anime Shadow Threshold | For the Anime mode. Position of the shadow border (-1 to 1) |
 | Anime Shadow Strength | For the Anime mode. Strength of the shadow. Its color comes from Shadow Hue Shift / Saturation / Brightness below |
 | Anime Key Light Color Influence | For the Anime mode. How much the main light color tints the result (0–1) |
