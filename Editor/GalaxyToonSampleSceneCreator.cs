@@ -12,7 +12,7 @@ namespace GalaxyToon.Editor
 {
     /// <summary>機能ごとに球を1つずつ並べたサンプルシーンを作る。マテリアル・テクスチャも Samples フォルダに作る(作り直すと上書き)。
     /// 動く機能(涙・糸・転送・髪の揺れ・毛・雨・触れるとへこむ・脚に押される布)は再生すると動く。</summary>
-    public static class GalaxyToonSampleSceneCreator
+    public static partial class GalaxyToonSampleSceneCreator
     {
         private const string ShaderName = "GalaxyShader/Toon";
         private const int Columns = 8;
@@ -62,10 +62,10 @@ namespace GalaxyToon.Editor
             Debug.Log($"[GalaxyToon] サンプルシーンを作りました: {scene}\n再生すると、涙・糸・転送・髪の揺れ・毛・雨・触れるとへこむ・脚に押される布が動きます。");
         }
 
-        /// <summary>シーンを作って保存し、パスを返す。</summary>
-        public static string Create()
+        /// <summary>シェーダーと、作る物を入れるフォルダを用意する。Samples フォルダのパスを返す。</summary>
+        private static string Prepare(out Shader shader)
         {
-            Shader shader = Shader.Find(ShaderName);
+            shader = Shader.Find(ShaderName);
             if (shader == null) throw new InvalidOperationException(ShaderName + " が見つかりません。");
             // 配布フォルダの場所はシェーダから決める(フォルダごと移しても動く)
             root = Path.GetDirectoryName(Path.GetDirectoryName(AssetDatabase.GetAssetPath(shader))).Replace('\\', '/');
@@ -75,7 +75,13 @@ namespace GalaxyToon.Editor
             texDir = samples + "/Textures";
             foreach (string dir in new[] { samples, matDir, texDir })
                 if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder(Path.GetDirectoryName(dir).Replace('\\', '/'), Path.GetFileName(dir));
+            return samples;
+        }
 
+        /// <summary>シーンを作って保存し、パスを返す。</summary>
+        public static string Create()
+        {
+            string samples = Prepare(out Shader shader);
             var temp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             sphereMesh = temp.GetComponent<MeshFilter>().sharedMesh;
             UnityEngine.Object.DestroyImmediate(temp);

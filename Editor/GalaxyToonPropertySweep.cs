@@ -47,7 +47,6 @@ namespace GalaxyToon.Editor
             "_GalaxyLegStart0", "_GalaxyLegEnd0", "_GalaxyLegStart1", "_GalaxyLegEnd1", "_GalaxyVolumeA", "_GalaxyVolumeB",
         };
 
-        [MenuItem("Tools/GalaxyToon/開発用/全項目の総当たりテスト(効いていない項目を探す)", false, 101)]
         public static void RunMenu()
         {
             string report = Run(-1);

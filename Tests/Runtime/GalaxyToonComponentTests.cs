@@ -72,6 +72,25 @@ namespace GalaxyToon.Tests
             Assert.Greater(most, 1e-4f);
         }
 
+        /// <summary>サンプルのサルが、水に浮いて、進む向きへ動き、濡れる。</summary>
+        [UnityTest]
+        public IEnumerator SampleSwimmer_FloatsMovesAndGetsWet()
+        {
+            var go = Sphere("Swimmer", Toon());
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            var swimmer = go.AddComponent<GalaxyToonSampleSwimmer>(); // CharacterController(高さ 2)も付く
+            swimmer.water = Keep(new GameObject("Water")).AddComponent<GalaxyWater>();
+            swimmer.effects = go.AddComponent<GalaxyToonEffects>();
+            swimmer.Move = Vector2.up;
+            Time.captureDeltaTime = 1f / 60f; // 重い PC でも、同じだけ動かして比べる
+            try { for (int i = 0; i < 60; i++) yield return null; }
+            finally { Time.captureDeltaTime = 0f; }
+            Assert.Greater(go.transform.position.z, 0.5f);
+            Assert.Less(Mathf.Abs(go.transform.position.y), 0.6f, "沈まず、浮き上がりもしない");
+            Assert.Greater(swimmer.effects.wet, 0.5f);
+            Assert.AreEqual(1, swimmer.water.foamSources.Count, "しぶきの出どころを溜めない");
+        }
+
         [Test]
         public void Lighting_ReadsOnlyLightingJson()
         {

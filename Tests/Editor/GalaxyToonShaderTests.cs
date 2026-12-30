@@ -36,6 +36,7 @@ namespace GalaxyToon.Tests
         [TestCase("Hidden/GalaxyToon/AnimeLines")]
         [TestCase("GalaxyShader/Water")]
         [TestCase("GalaxyShader/WaterParticle")]
+        [TestCase("GalaxyShader/Waterfall")]
         [TestCase("Hidden/GalaxyToon/WaterSim")]
         [TestCase("Hidden/GalaxyToon/Underwater")]
         public void Shader_CompilesWithoutErrors(string name)

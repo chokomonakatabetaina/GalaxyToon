@@ -83,6 +83,7 @@ namespace GalaxyToon.Tests
                 Material m = NewToon();
                 foreach (MaterialProperty p in MaterialEditor.GetMaterialProperties(new Object[] { m }))
                     if ((p.propertyFlags & ShaderPropertyFlags.HideInInspector) == 0) Assert.IsFalse(string.IsNullOrEmpty(GalaxyToonText.Property(p)), p.name);
+                foreach (string n in PresetNames()) Assert.AreNotEqual(n, GalaxyToonText.PresetName(n));
             }
             finally { GalaxyToonText.English = before; }
         }
@@ -144,8 +145,14 @@ namespace GalaxyToon.Tests
                 foreach (object p in (Array)f.GetValue(null))
                 {
                     string name = (string)p.GetType().GetField("Name").GetValue(p);
-                    foreach (var (prop, _) in ((string, float)[])p.GetType().GetField("Floats").GetValue(p) ?? new (string, float)[0])
-                        Assert.GreaterOrEqual(Toon.FindPropertyIndex(prop), 0, $"{name}: {prop}");
+                    foreach (var (prop, value) in ((string, float)[])p.GetType().GetField("Floats").GetValue(p) ?? new (string, float)[0])
+                    {
+                        int i = Toon.FindPropertyIndex(prop);
+                        Assert.GreaterOrEqual(i, 0, $"{name}: {prop}");
+                        if (Toon.GetPropertyType(i) != ShaderPropertyType.Range) continue;
+                        Vector2 range = Toon.GetPropertyRangeLimits(i);
+                        Assert.That(value, Is.InRange(range.x, range.y), $"{name}: {prop}");
+                    }
                     foreach (var (prop, _) in ((string, Color)[])p.GetType().GetField("Colors").GetValue(p) ?? new (string, Color)[0])
                         Assert.GreaterOrEqual(Toon.FindPropertyIndex(prop), 0, $"{name}: {prop}");
                 }
@@ -799,6 +806,20 @@ namespace GalaxyToon.Tests
                 string path = GalaxyToonSampleSceneCreator.Create();
                 Assert.IsTrue(File.Exists(path));
                 Assert.Greater(Object.FindFirstObjectByType<GalaxyToonSampleViewer>().entries.Count, 90);
+            }
+            finally { if (setup.Length > 0) UnityEditor.SceneManagement.EditorSceneManager.RestoreSceneManagerSetup(setup); }
+        }
+
+        [Test, Explicit("パッケージの Samples を作り直す")]
+        public void WaterSampleScene_IsCreated()
+        {
+            var setup = UnityEditor.SceneManagement.EditorSceneManager.GetSceneManagerSetup();
+            try
+            {
+                Assert.IsTrue(File.Exists(GalaxyToonSampleSceneCreator.CreateWater()));
+                var swimmer = Object.FindFirstObjectByType<GalaxyToonSampleSwimmer>();
+                Assert.IsTrue(swimmer.water != null && swimmer.effects != null && swimmer.view != null);
+                Assert.IsTrue(Object.FindFirstObjectByType<Animator>().isHuman, "カカシが Humanoid でないと、かけた水で濡れない");
             }
             finally { if (setup.Length > 0) UnityEditor.SceneManagement.EditorSceneManager.RestoreSceneManagerSetup(setup); }
         }

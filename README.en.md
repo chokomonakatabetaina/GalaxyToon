@@ -65,7 +65,7 @@ Use either of the following.
 | `Materials/` | Materials for tears, strings, and slime |
 | `Ramps/` | Shadow / highlight ramp templates |
 | `Prefabs/Weather/` | Rain particles (`Rain`: raindrops, ripples, splashes) and the teleport spark material |
-| `Samples/` | Sample scene with one sphere per feature |
+| `Samples/` | Sample scene with one sphere per feature, and a water sample scene |
 | `Documentation~/` | Images and documentation (not imported by Unity) |
 | `package.json` | Package Manager manifest |
 | `LICENSE` | License (MIT) |
@@ -166,7 +166,8 @@ Found under `Tools > GalaxyToon`.
 | Menu | Description |
 |---|---|
 | GalaxyToon に移行 (Migrate to GalaxyToon) | Converts materials from other shaders (MToon, lilToon, UTS, Lit, etc.) to GalaxyToon. For VRM characters, also sets up the face, eyes, outline, and hair shadow |
-| サンプルシーンを作る (Create Sample Scene) | Rebuilds the sample scene in `Samples/` |
+| サンプルシーンを作る (機能ごとの球) (Create Sample Scene) | Rebuilds the sample scene in `Samples/` |
+| サンプルシーンを作る (水とサル) (Create Water Sample Scene) | Rebuilds the water sample scene in `Samples/` |
 | 髪の影を有効にする (Enable Hair Shadow) | Adds Galaxy Hair Shadow Feature to the URP Renderers in use |
 | Volume を有効にする (Enable Volume) | Adds Galaxy Toon Volume Feature to the URP Renderers in use |
 | 瞳の範囲を探す / 頬の位置を探す (Find Iris Area / Find Cheek Positions) | Finds the iris / cheek UVs of the selected character and sets them on the material |
@@ -177,12 +178,9 @@ Found under `Tools > GalaxyToon`.
 | ランプのひな形を作る (Create Ramp Templates) | Creates shadow / highlight ramps (4 rows, one per body part) |
 | ランプを編集・作成する (Ramp Editor) | Edits shadow / highlight ramps as gradients while showing them on the material |
 | 厚みマップを作る (Create Thickness Map) | Builds the SSS (skin translucency) thickness mask from the mesh shape |
-| 開発用 > 全パラメータ・ライト反映フルテスト実行 / 全項目の総当たりテスト (Developer > Full Test / Property Sweep) | Checks automatically that every feature and property affects the image (for shader modifications) |
-| 全マテリアルの機能を整理 (Clean Up All Materials) | Removes keywords of features that have no effect |
+| 全マテリアルの機能を整理 (Clean Up All Materials) | Removes keywords of features that have no effect, and prints feature combinations and counts to the Console |
 | 前の版のマテリアルを直す (Fix Materials from Older Versions) | Moves values saved under old property names to the current names |
 | いまのシーンのライトを JSON に書き出す… / ライトの JSON からライトを組み立てる… (Export Scene Lighting to JSON / Build Lights from Lighting JSON) | Saves the lighting setup of a scene as JSON and rebuilds it in another scene |
-| VRM の取り込みで GalaxyToon の Prefab を作る (Create a GalaxyToon Prefab on VRM Import) | While checked, importing a VRM that carries GalaxyToon settings creates its materials and prefab. To build from a selected VRM, use `Assets > GalaxyToon > 選んだ VRM から GalaxyToon の Prefab を作る` |
-| 使っている機能の一覧 (Feature Usage Report) | Prints feature combinations and counts of all materials to the Console |
 | 負荷を測る (Measure Performance) | Turns features off one at a time in the playing scene and measures GPU / CPU time |
 | シェーダー OFF (Shader OFF) | Same as `Ctrl+Shift+T` |
 
@@ -191,6 +189,8 @@ Found under `Tools > GalaxyToon`.
 Open `Samples/GalaxyToon_FeatureSamples.unity` and press Play. If you installed from the Package Manager, the scene inside the package cannot be opened: first run `Tools > GalaxyToon > サンプルシーンを作る (機能ごとの球)` (Create Sample Scene), then open the scene it creates in `Assets/GalaxyToon Samples/`. Use **◀ 前へ / Prev** and **次へ / Next ▶** at the bottom of the screen (or the ← → keys) to zoom in on each sample, or click a sample sphere to zoom in on it. Double-click a sample to put its material on the preview model and zoom in on the model. It starts on the large preview model at the left (the Blender monkey); ◀ ▶ next to "Material" at the bottom put any sample material on it, dragging with the mouse rotates it, and the mouse wheel zooms in. You can grab and move the small ball next to it. With the "Pressable Skin" material (the first one), pressing the ball into the model dents the skin. With "Sticky Strings", touching the model and pulling the ball away stretches strings from where it touched. The buttons on the right switch Volume (Galaxy Toon) presets (Off, Default, Sunset, Night, Pastel, Crisp) and the light (Day, Sunset, Night, Backlight, Top, Side); the slider below them sets the light brightness, and the color squares set the background color. For Volume, run `Tools > GalaxyToon > Volume を有効にする` (Enable Volume) first. **全体 / All** (Home key) returns to the overview.
 
 Tears, strings, teleport, hair sway, fur, rain, soft touch, and leg push move in Play mode. Version 1.0.2 adds four rows (30 samples) for the new features. The "Contact Shadow" sample needs the camera depth texture. The "Hair Shadow" sphere shows its shadow after you run `Tools > GalaxyToon > 髪の影を有効にする` (Enable Hair Shadow). You can rebuild the scene at any time with `Tools > GalaxyToon > サンプルシーンを作る` (Create Sample Scene). When installed through the Package Manager, the package itself is read-only, so the scene is created in `Assets/GalaxyToon Samples/` instead.
+
+**Water sample scene**: open `Samples/GalaxyToon_WaterSample.unity`, press Play, and click the screen once. WASD moves the monkey in the hot spring, Space jumps, a click splashes water, and the mouse wheel moves the camera from underwater to high above. Splash the straw scarecrow and it gets wet, drips, and dries over time. Rebuild the scene with `Tools > GalaxyToon > サンプルシーンを作る (水とサル)` ([Water](Documentation~/en/water.md#sample-scene)).
 
 ## Features
 

@@ -37,6 +37,27 @@ Setting names are written as they appear when the Inspector language is set to *
 
 - [Editor Tools](editor-tools.md) — every tool in the `Tools > GalaxyToon` menu (migrating from other shaders, finding eyes and cheeks, SDF shadow maps, and more)
 
+## Changes in 1.0.5
+
+**New**
+
+- **Water sample scene**: move a monkey in a snowy hot spring, jump, and splash water on a scarecrow. The camera moves from underwater to high above → [Water](water.md#sample-scene)
+- **Throwing water**: `GalaxyWater.Throw` throws water. The parts it hits get wet, the water runs down, drops fall, and the body dries over time. `HitBody` is raised on a hit → [Water](water.md#script)
+- **Drip Size on Galaxy Water**: size of the drops falling from a wet body → [Water](water.md)
+- **Waterfall shader** `GalaxyShader/Waterfall` → [Water](water.md#waterfall)
+- **Finish presets**: Hair Head Band (Wave), Hair Head Band (Peak), Eyes Cornea, Face Gloom, Full Cel, Anime One-Step Shadow, Manga Halftone, Manga Hatching, Hand-Drawn Line, Glowing Outline, Contact / Self Shadow, Dark Lining → [Presets](presets.md)
+- **Cloth and environment presets**: Clothes Satin, Clothes Denim, Clothes Knit, Iridescence (Aurora), Starry Cloth, Rubber / Tire, Ceramic, Gold, Copper, Snow, Ice → [Presets](presets.md)
+
+**Menu and Inspector cleanup**
+
+- Removed two shader-development checks and Feature Usage Report from the menu. Clean Up All Materials prints the same report to the Console when it finishes
+- Removed the three VRM-to-Prefab items from the menu. A VRM that carries GalaxyToon settings still becomes a prefab automatically on import → [Editor Tools](editor-tools.md)
+- Removed Fingerprint Strength from the Inspector. Materials that already use it look the same
+
+**Fixed**
+
+- Using the lighting menu during play no longer raises an error from marking the scene as changed
+
 ## Changes in 1.0.4
 
 **New properties**

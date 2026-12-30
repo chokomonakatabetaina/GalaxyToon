@@ -20,14 +20,11 @@ The tools in the **Tools > GalaxyToon** menu. The menus and windows run only in 
 | [Enable Volume](#enable-volume) | Volume を有効にする | Adds the Volume feature to the URP Renderers in use | `GalaxyToonTools.cs` |
 | [Clean Up All Materials](#clean-up-all-materials) | 全マテリアルの機能を整理 | Removes keywords of unused features | `GalaxyToonTools.cs` |
 | [Fix Materials from Older Versions](#fix-materials-from-older-versions) | 前の版のマテリアルを直す | Moves values saved under old property names to the current names | `GalaxyToonTools.cs` |
-| [Feature Usage Report](#feature-usage-report) | 使っている機能の一覧 | Prints feature combinations to the Console | `GalaxyToonTools.cs` |
 | [Create Sample Scene](#create-sample-scene) | サンプルシーンを作る | Rebuilds the sample scene with one sphere per feature | `GalaxyToonSampleSceneCreator.cs` |
 | [Export and Build Lighting JSON](#export-and-build-lighting-json) | ライトを JSON に書き出す・組み立てる | Saves the lighting setup of a scene as JSON and rebuilds it in another scene | `GalaxyToonLightingMenu.cs` |
-| [Create a GalaxyToon Prefab from a VRM](#create-a-galaxytoon-prefab-from-a-vrm) | VRM から GalaxyToon の Prefab を作る | Creates materials and a prefab from a VRM that carries GalaxyToon settings | `GalaxyToonVrmImporter.cs` |
+| [Create a GalaxyToon Prefab from a VRM](#create-a-galaxytoon-prefab-from-a-vrm) | (none: runs on import) | Creates materials and a prefab from a VRM that carries GalaxyToon settings | `GalaxyToonVrmImporter.cs` |
 | [Shader OFF](#shader-off) | シェーダー OFF | Compares with URP Lit (Ctrl+Shift+T) | `GalaxyToonTools.cs` |
 | [Measure Performance](#measure-performance) | 負荷を測る | Measures frame time per feature | `GalaxyToonPerfSweep.cs` |
-| [Full Parameter and Light Test](#full-parameter-and-light-test) | 全パラメータ・ライト反映フルテスト実行 | Checks that every feature affects the image | `GalaxyToonParameterTest.cs` |
-| [Property Sweep](#property-sweep) | 全項目の総当たりテスト | Finds Inspector properties that have no effect | `GalaxyToonPropertySweep.cs` |
 | Create Sample Scene | サンプルシーンを作る | Rebuilds the sample scene (see the [README](../../README.en.md#sample-scene)) | `GalaxyToonSampleSceneCreator.cs` |
 
 For the Inspector (`GalaxyToonGUI.cs` / `GalaxyToonText.cs`), see [Inspector](inspector.md).
@@ -287,6 +284,7 @@ Re-sets the keywords (feature ON/OFF) of every `GalaxyShader/Toon` material in t
 
 - Keywords of features with no effect are removed, so less is computed.
 - Run it after changing material values from a script or importing old materials.
+- When done, it prints the number of feature combinations (= shader combinations in the build), the number of materials and examples for each combination, and how many materials use each feature. If there are too many combinations, aligning the settings of similar materials makes the build smaller.
 
 ## Fix Materials from Older Versions
 
@@ -294,17 +292,6 @@ Re-sets the keywords (feature ON/OFF) of every `GalaxyShader/Toon` material in t
 
 - It covers the properties renamed in 1.0.2. Run it if values seem lost on materials made with 1.0.1 or earlier.
 - The number of fixed materials is logged to the Console. Nothing changes if there is nothing to fix.
-- When done, the [Feature Usage Report](#feature-usage-report) is printed to the Console too.
-
-## Feature Usage Report
-
-Scans every `GalaxyShader/Toon` material in the project and prints the following to the Console.
-
-- The number of feature combinations (= the number of shader combinations in the build)
-- The number of materials and example materials for each combination
-- How many materials use each feature
-
-If there are too many combinations, aligning the settings of similar materials makes the build smaller.
 
 ## Create Sample Scene
 
@@ -312,6 +299,8 @@ If there are too many combinations, aligning the settings of similar materials m
 
 - If the open scene has unsaved changes, you are asked whether to save first.
 - One labeled sphere per feature is laid out. Use it as a reference for how each feature looks and how it is set up.
+
+**Tools > GalaxyToon > サンプルシーンを作る (水とサル)** (Create Water Sample Scene) rebuilds the water sample scene `GalaxyToon_WaterSample.unity`. Press Play, move the monkey in the hot spring, and splash water on the scarecrow → [Water](water.md#sample-scene)
 
 ## Export and Build Lighting JSON
 
@@ -327,14 +316,12 @@ Ambient light and the backlight are applied to the scene by the **Galaxy Toon Sc
 
 Creates GalaxyToon materials and a prefab from a VRM that carries GalaxyToon settings. The settings are read from the VRM extras (key `galaxyToon`) or from a `name.galaxytoon.json` next to the VRM.
 
-- **Tools > GalaxyToon > VRM の取り込みで GalaxyToon の Prefab を作る** (Create a GalaxyToon Prefab on VRM Import): while checked (ON by default), importing a VRM that has settings creates them automatically.
-- **Assets > GalaxyToon > 選んだ VRM から GalaxyToon の Prefab を作る**: creates them from the VRM selected in the Project window. A VRM without settings logs a warning and creates nothing.
-- **Assets > GalaxyToon > 選んだ VRM に質感の JSON を当てる…**: applies a different settings JSON to the selected VRM.
+Importing a VRM that has settings creates them automatically. A VRM without settings is left alone. To use different settings, save the JSON as `name.galaxytoon.json` next to the VRM (settings inside the VRM take priority).
 
 What is created:
 
 - Materials, textures, and the prefab go into a `name_GalaxyToon` folder next to the VRM.
-- The contents of this folder are rebuilt every time the VRM is reimported. Duplicate anything you want to edit by hand out of the folder first (or uncheck the menu item above to stop the automatic build).
+- The contents of this folder are rebuilt every time the VRM is reimported. Duplicate anything you want to edit by hand out of the folder first (to stop the automatic build, set `GalaxyToon.Editor.GalaxyToonVrmImporter.Enabled = false` from an editor script).
 - If the settings include the lighting and screen settings at export time, a `name_Scene` prefab is created too (global Volume, directional lights, ambient light and backlight). Place one in the scene.
 - The hair shadow and character shadow features are added to the active URP Renderer if they are missing.
 - References held by components (the fur material of Galaxy Toon Fur, the face of Galaxy Tears, the anchors and skin of Galaxy Sticky Strings) are not carried over by the VRM. Set them again after import.
@@ -375,17 +362,6 @@ Measures GPU and CPU frame time in the playing scene while turning features off 
 Each stage warms up for 1 second and measures for 3 seconds. SetPass calls, draw calls, and triangle counts are recorded too.
 
 > The post-effect stages are measured only when depth of field / bloom are enabled in the scene's Volume.
-
-## Full Parameter and Light Test
-
-**Tools > GalaxyToon > 開発用 > 全パラメータ・ライト反映フルテスト実行** (Full Parameter and Light Test) automatically checks that every GalaxyShader/Toon feature and the light direction actually change the pixels on screen. It renders off-screen and compares the pixels before and after each change. Results go to the Console; the scene is not changed.
-
-## Property Sweep
-
-**Tools > GalaxyToon > 開発用 > 全項目の総当たりテスト(効いていない項目を探す)** (Property Sweep) moves every Inspector property one at a time by a large amount and checks whether the rendered sphere changes. For each section it first sets up the state the feature needs (toggle on, opaque color, a placeholder texture for masks). Properties that made no difference are listed in the Console.
-
-- The stencil and properties that need other components (such as the hair shadow Renderer Feature) are skipped.
-- Use it after modifying the shader. It is not needed for everyday work.
 
 ## Using the Tools from a Built App
 

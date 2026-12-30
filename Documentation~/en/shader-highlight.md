@@ -150,8 +150,9 @@ Skin texture, pores and fingerprints, cloth yarns, single hairs and cuticles, an
 | Detail Size | 1 is roughly life size. Larger values are visible from farther away |
 | Cloth Structure | Plain, twill, satin, or knit |
 | Yarn Depth | Parallax between overlapping yarns |
-| Fingerprint Strength | Shown at the finger pads (`_MicroPad0` to `9`, set from a script) |
 | Length of 1 UV Unit | Meters covered by 1 UV unit. Sets the real size of the pattern |
+
+Fingerprints appear where a script sets `_MicroPad0` to `9` (XY = UV of the finger pad center, Z = fingertip direction, W = radius in mm). `_MicroPrints` is their strength.
 
 ## Emission
 

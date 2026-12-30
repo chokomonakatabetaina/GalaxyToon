@@ -16,33 +16,12 @@ namespace GalaxyToon.Editor
     public sealed class GalaxyToonVrmImporter : AssetPostprocessor
     {
         private const string EnabledKey = "GalaxyToon.VrmImporter.Enabled";
-        private const string MenuToggle = "Tools/GalaxyToon/VRM の取り込みで GalaxyToon の Prefab を作る";
 
+        /// <summary>取り込んだときに自動で作るか(初期値は true)。</summary>
         public static bool Enabled
         {
             get => EditorPrefs.GetBool(EnabledKey, true);
             set => EditorPrefs.SetBool(EnabledKey, value);
-        }
-
-        [MenuItem(MenuToggle, false, 300)]
-        private static void Toggle() => Enabled = !Enabled;
-
-        [MenuItem(MenuToggle, true)]
-        private static bool ToggleValidate()
-        {
-            Menu.SetChecked(MenuToggle, Enabled);
-            return true;
-        }
-
-        [MenuItem("Assets/GalaxyToon/選んだ VRM から GalaxyToon の Prefab を作る", false, 300)]
-        private static void BuildSelected()
-        {
-            foreach (var obj in Selection.objects)
-            {
-                var path = AssetDatabase.GetAssetPath(obj);
-                if (path.EndsWith(".vrm", StringComparison.OrdinalIgnoreCase) && Build(path) == null)
-                    Debug.LogWarning("GalaxyToon の設定が入っていない VRM です：" + path);
-            }
         }
 
         private static readonly HashSet<string> Pending = new HashSet<string>();
@@ -72,25 +51,6 @@ namespace GalaxyToon.Editor
         public const string SidecarExtension = ".galaxytoon.json";
 
         public static string SidecarPath(string vrmPath) => Path.ChangeExtension(vrmPath, null) + SidecarExtension;
-
-        [MenuItem("Assets/GalaxyToon/選んだ VRM に質感の JSON を当てる…", false, 301)]
-        private static void ApplyJsonSelected()
-        {
-            var vrmPath = Selection.objects.Select(AssetDatabase.GetAssetPath).FirstOrDefault(p => p.EndsWith(".vrm", StringComparison.OrdinalIgnoreCase));
-            if (vrmPath == null)
-            {
-                Debug.LogWarning("VRM を選んでください");
-                return;
-            }
-
-            var file = EditorUtility.OpenFilePanel("質感の JSON", Path.GetDirectoryName(vrmPath), "json");
-            if (string.IsNullOrEmpty(file)) return;
-            GalaxyToonVrmData data = null;
-            try { data = JsonUtility.FromJson<GalaxyToonVrmData>(File.ReadAllText(file)); }
-            catch (ArgumentException) { } // 壊れた JSON は例外にしない
-            // マテリアルの入っていない JSON(光の JSON など)では作らない(前に作った Prefab を、質感なしで上書きしない)
-            if (data == null || data.materials == null || data.materials.Count == 0 || Build(vrmPath, data) == null) Debug.LogWarning("質感の JSON を当てられませんでした：" + file);
-        }
 
         /// <summary>VRM の質感の設定：VRM の extras、無ければ横の「名前.galaxytoon.json」。無ければ null。</summary>
         public static GalaxyToonVrmData ReadData(string vrmPath)

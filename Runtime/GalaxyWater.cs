@@ -60,6 +60,8 @@ namespace GalaxyToon
         [Range(0f, 0.5f)] public float wetMargin = 0.07f;
         [Tooltip("水から出たあと、すっかり乾くまでの時間(秒)。0 = 乾かない。しずく、つや、布の濃さの順に消える。")]
         [Min(0f)] public float drySeconds = 40f;
+        [Tooltip("濡れた体から落ちるしずくの大きさ(倍)。")]
+        [Range(0.5f, 4f)] public float dripSize = 1f;
         [Tooltip("水から出たカメラのレンズを水が流れる。")]
         public bool lensWater = true;
 
@@ -103,6 +105,8 @@ namespace GalaxyToon
             public Vector3 Last;
             public bool Touching;
             public Vector4 Wet; // 付け根から先まで 4 か所
+            public Vector4 Run; // 上から伝ってくる水(かけられたとき)
+            public bool Head;
         }
 
         private sealed class Body
@@ -138,13 +142,13 @@ namespace GalaxyToon
         private readonly List<(float time, Vector3 at, float size)> landings = new List<(float, Vector3, float)>();
         private int pointCount;
         private RenderTexture simA, simB;
-        private Material simMaterial, ownSurface, underwaterMaterial, dropMaterial, bubbleMaterial;
+        private Material simMaterial, ownSurface, underwaterMaterial, dropMaterial, bubbleMaterial, thrownMaterial;
         private Mesh mesh;
         private Vector2 meshSize;
         private GameObject surface;
         private MeshFilter surfaceFilter;
         private MeshRenderer surfaceRenderer;
-        private ParticleSystem drops, bubbles;
+        private ParticleSystem drops, bubbles, thrown;
         private MaterialPropertyBlock block;
         private Vector2 flowed;
         private Vector2 simCenter; // 波紋のテクスチャが、いま写している中心
@@ -173,6 +177,8 @@ namespace GalaxyToon
             foreach (var body in bodies) WriteWet(body, Vector4.zero);
             bodies.Clear();
             landings.Clear();
+            throws.Clear();
+            arrivals.Clear();
             if (Active == this)
             {
                 Active = null;
@@ -182,12 +188,14 @@ namespace GalaxyToon
             KillObject(surface);
             KillObject(drops != null ? drops.gameObject : null);
             KillObject(bubbles != null ? bubbles.gameObject : null);
+            KillObject(thrown != null ? thrown.gameObject : null);
             Kill(mesh);
             Kill(simMaterial);
             Kill(ownSurface);
             Kill(underwaterMaterial);
             Kill(dropMaterial);
             Kill(bubbleMaterial);
+            Kill(thrownMaterial);
             if (simA != null) { simA.Release(); Kill(simA); }
             if (simB != null) { simB.Release(); Kill(simB); }
             simA = simB = null;
@@ -233,6 +241,7 @@ namespace GalaxyToon
             RebuildMesh();
             drops = Particles("Drops", dropMaterial = Make(ParticleShader), 0f, 1f, 600);
             bubbles = Particles("Bubbles", bubbleMaterial = Make(ParticleShader), 1f, -0.02f, 400);
+            thrown = Particles("Thrown", thrownMaterial = Make(ParticleShader), 5f, 1f, 900);
         }
 
         private RenderTexture NewSim()
@@ -270,7 +279,7 @@ namespace GalaxyToon
             material.SetFloat("_Kind", kind);
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-            if (kind < 0.5f)
+            if (kind < 0.5f || kind > 4.5f)
             {
                 // 速いしずくは飛ぶ向きに伸びる
                 renderer.renderMode = ParticleSystemRenderMode.Stretch;
@@ -342,6 +351,7 @@ namespace GalaxyToon
             if (dt > 0f)
             {
                 wetCount = 0;
+                Pour(dt);
                 foreach (var body in bodies) Track(body, dt);
                 Shader.SetGlobalVectorArray(WetFromId, wetFrom);
                 Shader.SetGlobalVectorArray(WetToId, wetTo);
@@ -377,7 +387,7 @@ namespace GalaxyToon
                     if (a == null) continue;
                     if (b == null) b = a.childCount > 0 ? a.GetChild(0) : null;
                     if (b == null) continue;
-                    body.Segments.Add(new Segment { From = a, To = b, Radius = radius, Last = b.position });
+                    body.Segments.Add(new Segment { From = a, To = b, Radius = radius, Last = b.position, Head = to == HumanBodyBones.Head });
                 }
                 bodies.Add(body);
             }
@@ -449,6 +459,9 @@ namespace GalaxyToon
                     if (drySeconds > 0f) w = Mathf.Max(0f, w - dt / drySeconds * (upper ? 1.15f : 0.9f));
                     if (w < rainy) w = Mathf.MoveTowards(w, rainy, dt * 0.2f * rain);
                 }
+                float run = s.Run[i];
+                if (w < run) w = Mathf.MoveTowards(w, run, dt * 1.4f);
+                s.Run[i] = Mathf.Max(0f, run - dt * 0.4f);
                 s.Wet[i] = Mathf.Max(w, baseWet);
             }
         }
@@ -457,7 +470,7 @@ namespace GalaxyToon
         public void Dry()
         {
             foreach (var body in bodies)
-                foreach (var s in body.Segments) s.Wet = Vector4.zero;
+                foreach (var s in body.Segments) s.Wet = s.Run = Vector4.zero;
         }
 
         private void WriteWet(Body body, Vector4 value)
@@ -498,6 +511,132 @@ namespace GalaxyToon
 
         private float dropDebt, bubbleDebt, dripDebt;
 
+        private sealed class Thrown { public Vector3 From, Velocity; public int Count, Left; }
+        private struct Arrival { public float Time; public Vector3 At, Velocity; public Animator Body; public bool OnWater; }
+        private readonly List<Thrown> throws = new List<Thrown>();
+        private readonly List<Arrival> arrivals = new List<Arrival>();
+        private const float ThrowSeconds = 0.2f;
+
+        /// <summary>かけた水がキャラに当たった(キャラ・当たった所・水の速さ)。1 フレームに 1 回まで。</summary>
+        public event System.Action<Animator, Vector3, Vector3> HitBody;
+
+        /// <summary>水をかける。from から to へ投げた水が、当たったキャラの部位を濡らし、下へ伝う。水面に落ちた分は波紋になる。amount は量(1 = 手おけ 1 杯)。</summary>
+        public void Throw(Vector3 from, Vector3 to, float amount = 1f)
+        {
+            int count = Mathf.RoundToInt(Mathf.Clamp(amount, 0f, 4f) * 170f);
+            if (count == 0 || throws.Count > 12) return;
+            float time = Mathf.Clamp(Vector3.Distance(from, to) / 5f, 0.12f, 0.7f);
+            throws.Add(new Thrown { From = from, Velocity = (to - from) / time - Physics.gravity * (time * 0.5f), Count = count, Left = count });
+        }
+
+        /// <summary>投げた水を出し、着いた粒で濡らす。</summary>
+        private void Pour(float dt)
+        {
+            for (int k = throws.Count - 1; k >= 0; k--)
+            {
+                var t = throws[k];
+                int n = Mathf.Min(t.Left, Mathf.CeilToInt(t.Count * dt / ThrowSeconds));
+                t.Left -= n;
+                if (t.Left <= 0) throws.RemoveAt(k);
+                float speed = t.Velocity.magnitude;
+                for (int i = 0; i < n; i++)
+                {
+                    // 大きいかたまりは少なく真ん中に、小さい粒は多く外へ散る
+                    float small = Random.value;
+                    var velocity = t.Velocity * Random.Range(0.88f, 1.08f) + Random.insideUnitSphere * (speed * Mathf.Lerp(0.05f, 0.15f, small));
+                    var from = t.From + Random.insideUnitSphere * 0.06f;
+                    var arrival = Fly(from, velocity);
+                    if (thrown != null)
+                    {
+                        var p = new ParticleSystem.EmitParams { position = from, velocity = velocity, startSize = Mathf.Lerp(0.09f, 0.012f, Mathf.Sqrt(small)), startLifetime = Mathf.Max(arrival.Time, 0.03f), startColor = new Color(Random.value, 1f, 1f, 1f) };
+                        thrown.Emit(p, 1);
+                    }
+                    arrival.Time += clock;
+                    if (arrivals.Count < 1500) arrivals.Add(arrival);
+                }
+            }
+
+            bool told = false;
+            for (int k = arrivals.Count - 1; k >= 0; k--)
+            {
+                var a = arrivals[k];
+                if (a.Time > clock) continue;
+                arrivals[k] = arrivals[arrivals.Count - 1];
+                arrivals.RemoveAt(arrivals.Count - 1);
+                if (a.OnWater)
+                {
+                    if (Random.value < 0.3f) AddPoint(a.At, 0.05f, -0.005f, Vector2.zero, 0.25f * splash);
+                    continue;
+                }
+                if (a.Body != null)
+                {
+                    Douse(a.At);
+                    if (!told) HitBody?.Invoke(a.Body, a.At, a.Velocity);
+                    told = true;
+                }
+                if (drops == null) continue;
+                var back = new Vector3(a.Velocity.x, 0f, a.Velocity.z) * -0.12f;
+                Emit(drops, a.At + back * 0.05f, back + Random.insideUnitSphere * 0.8f + Vector3.up * Random.Range(0.1f, 0.9f), Random.Range(0.002f, 0.006f), Random.Range(0.25f, 0.5f), 0.55f);
+            }
+        }
+
+        /// <summary>投げた粒が、キャラ・水面・床のどれにいつ当たるか。</summary>
+        private Arrival Fly(Vector3 at, Vector3 velocity)
+        {
+            const float step = 0.02f;
+            var a = new Arrival { At = at, Velocity = velocity };
+            for (; a.Time < 1.6f; a.Time += step)
+            {
+                foreach (var body in bodies)
+                {
+                    if (body.Animator == null || !body.Animator.gameObject.activeInHierarchy) continue;
+                    float scale = body.Animator.transform.lossyScale.y;
+                    foreach (var s in body.Segments)
+                    {
+                        if (s.From == null || s.To == null) continue;
+                        Vector3 from = s.From.position, along = End(s, scale) - from;
+                        float k = Mathf.Clamp01(Vector3.Dot(a.At - from, along) / Mathf.Max(along.sqrMagnitude, 1e-6f));
+                        float reach = (s.Head && k > 0.4f ? 0.1f : s.Radius * 1.15f + 0.01f) * scale; // 服と髪の厚み
+                        if ((a.At - from - along * k).sqrMagnitude > reach * reach) continue;
+                        a.Body = body.Animator;
+                        return a;
+                    }
+                    // 足が水面より上なら、足もとの高さが床
+                    float floor = body.Animator.transform.position.y;
+                    if (floor > SurfaceHeight && a.At.y < floor && (a.At - body.Animator.transform.position).sqrMagnitude < 4f) return a;
+                }
+                if (a.At.y < SurfaceHeight && Inside(a.At)) { a.OnWater = true; return a; }
+                a.At += a.Velocity * step + Physics.gravity * (0.5f * step * step);
+                a.Velocity += Physics.gravity * step;
+            }
+            return a;
+        }
+
+        /// <summary>部位の先。頭は首の付け根の骨までしか無いので、頭の真ん中まで伸ばす。</summary>
+        private static Vector3 End(Segment s, float scale) => s.Head ? s.To.position + (s.To.position - s.From.position).normalized * (0.1f * scale) : s.To.position;
+
+        /// <summary>当たった所を濡らし、その下の部位へ水を伝わせる。</summary>
+        private void Douse(Vector3 at)
+        {
+            foreach (var body in bodies)
+            {
+                if (body.Animator == null) continue;
+                float scale = body.Animator.transform.lossyScale.y;
+                foreach (var s in body.Segments)
+                {
+                    if (s.From == null || s.To == null) continue;
+                    Vector3 from = s.From.position, to = End(s, scale);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var d = at - Vector3.Lerp(from, to, i / 3f);
+                        float near = (s.Radius + 0.1f) * scale;
+                        if (d.sqrMagnitude < near * near) s.Wet[i] = Mathf.Min(1f, s.Wet[i] + 0.14f);
+                        else if (d.y > 0f && d.x * d.x + d.z * d.z < 0.045f * scale * scale) s.Run[i] = Mathf.Max(s.Run[i], Mathf.Min(1f, s.Run[i] + 0.06f) * Mathf.Clamp01(1.15f - d.y / (1.3f * scale)));
+                    }
+                }
+            }
+        }
+
         private void Splash(Vector3 at, Vector3 motion, float radius, float speed, float dt)
         {
             if (drops == null) return;
@@ -520,8 +659,8 @@ namespace GalaxyToon
             if (dripDebt < 1f) return;
             dripDebt = 0f;
             float fall = Mathf.Sqrt(Mathf.Max(at.y - SurfaceHeight, 0.01f) * 2f / 9.81f);
-            Emit(drops, at, Vector3.zero, Random.Range(0.005f, 0.009f), fall, 1f);
-            if (landings.Count < 32) landings.Add((clock + fall, at, 0.0035f));
+            Emit(drops, at, Vector3.zero, Random.Range(0.005f, 0.009f) * dripSize, fall, 1f);
+            if (landings.Count < 32) landings.Add((clock + fall, at, 0.0035f * dripSize));
         }
 
         private void Bubble(Vector3 at, float radius, float speed, float dt)

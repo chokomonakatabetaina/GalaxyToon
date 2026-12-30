@@ -62,7 +62,7 @@ namespace GalaxyToon.Editor
             var root = lighting.Build();
             Undo.RegisterCreatedObjectUndo(root, "ライトの組みを作る");
             Selection.activeGameObject = root;
-            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
+            if (!Application.isPlaying) UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
             Debug.Log($"ライトの組みを作りました：{root.name}（平行光源 {lighting.scene.lights.Count}）");
         }
     }

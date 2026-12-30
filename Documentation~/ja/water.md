@@ -22,9 +22,29 @@ URP アセットの **Depth Texture** と **Opaque Texture** をオンにして�
 | Wet Strength / Wet Margin | 浸かった所を濡らす強さ / 水面より上まで濡れる高さ |
 | Base Wet | 水に入らなくても全身を濡らす量（雨のあと・湯上がり） |
 | Dry Seconds | すっかり乾くまでの時間（秒）。0 で乾きません |
+| Drip Size | 濡れた体から落ちるしずくの大きさ（倍） |
 
 水面の色や映り込みは、マテリアル `GalaxyShader/Water` を作って **Surface Material** に入れると変えられます。
 そのマテリアルの **水たまり** を 1 にすると、板や石の床に重ねる濡れた面になります。
+
+## サンプルシーン
+
+`Samples/GalaxyToon_WaterSample.unity` を開いて再生し、画面を一度クリックすると、温泉のサルを動かせます。
+
+| 操作 | 動き |
+|---|---|
+| WASD | 移動。水では浮いて泳ぎ、岸へ上がると乾いていきます |
+| スペース | ジャンプ |
+| クリック | その場所へ水をかける。藁のカカシに当たると、濡れて色が濃くなり、しずくが落ち、25 秒ほどで乾きます |
+| ホイール | カメラのズーム。いちばん寄ると水の中、引くと水の上から全体が見えます |
+
+サルは Humanoid ではないので、波紋・しぶき・濡れは `Runtime/GalaxyToonSampleSwimmer.cs` がスクリプトで出しています。動物・舟・ボールなどを水に入れるときの見本になります。
+カカシは Humanoid なので、濡れ・しずく・乾きは **Galaxy Water** がそのまま扱います。サルは `water.Throw` を呼んでいるだけです。
+
+## 滝
+
+`GalaxyShader/Waterfall` は、岩の上を流れて落ちる水の膜です。落ちるほど白くなり、すじに分かれます。
+サンプルシーンの滝は、岩の形に沿うメッシュを `Editor/GalaxyToonSampleSceneCreator.Water.cs` の `FallMesh` が作っています。水面の泡としぶきは `Runtime/GalaxyToonSampleWaterfall.cs` が出します。
 
 ## スクリプト
 
@@ -33,6 +53,8 @@ var water = GalaxyToon.GalaxyWater.Active;
 water.Disturb(position, 0.1f, -0.03f, 0.3f);              // 物が落ちた波紋（半径 m・高さ m・泡）
 water.foamSources.Add(new Vector4(x, z, 0.5f, 1f));       // 滝つぼなど、泡を出し続ける所
 water.Dry();                                              // すぐに乾かす
+water.Throw(from, to, 1f);                                // 水をかける（1 = 手おけ 1 杯）。当たった部位が濡れる
+water.HitBody += (animator, position, velocity) => { };   // かけた水がキャラに当たった
 ```
 
 水に浮く物・雨・湯気には `GalaxyShader/WaterParticle` と、`GalaxyWaterCommon.hlsl` の `GalaxyWaterHeight(xz)` が使えます。
@@ -41,5 +63,6 @@ water.Dry();                                              // すぐに乾かす
 
 - 水面は 1 つの場面に 1 枚です。
 - 同時に濡れるのは 4 人までです。
+- **描画モード** が「完全セル」「アニメ」のマテリアルには、濡れは出ません。
 - 映り込みは、画面に写っている物だけです。無い所は空の色になります。
 - 水面より下にある半透明の物（描画モードが半透明のマテリアル・パーティクル）は、水の上からは見えません。泡の粒は、カメラが水中にあるときだけ見えます。

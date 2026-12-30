@@ -4,8 +4,8 @@
 
 The buttons under **Presets** in the Inspector. Pressing one fills in values suited to that body part or material.
 
-- Textures and Main Color are not changed.
-- Render Mode changes only for presets that require Transparent or Cutout (Tears / Drops, Gem, Lace, Glass, ...).
+- Textures do not change. The main color changes only for presets whose look depends on it (Tears / Drops, Gem, PET Bottle, Water, Gold, Copper, Snow, Ice).
+- Render Mode changes only for presets that require Transparent or Cutout (Tears / Drops, Gem, Lace, Ice, ...).
 - Feel free to adjust the values afterwards.
 
 ---
@@ -56,6 +56,18 @@ Adds a feature without changing other values.
 | Velvet (Soft Fuzz) | Brushed fabric | The fabric softly whitens toward the edges |
 | Hair Dual Angel Ring | Hair | A broad ring and a thin ring wave along the strands |
 | Anime Shading | All | Japanese anime style. Shadow colors are derived from the base color, borders are crisp, and outlines keep a constant screen width. For skin, a positive Shadow Hue Shift gives reddish shadows |
+| Hair Head Band (Wave) | Hair | An angel ring that follows the head direction, cut into rounded strands. Stays continuous across separate hair strands (needs `GalaxyToonFace`) |
+| Hair Head Band (Peak) | Hair | A crisp angel ring with sharply pointed lower tips (needs `GalaxyToonFace`) |
+| Eyes Cornea | Face, eyes | Adds a clear bulge. The iris looks sunken, and the surroundings and the light are reflected |
+| Face Gloom | Face | The face darkens from the forehead down, for a pale or depressed expression (needs `GalaxyToonFace`) |
+| Full Cel | All | Draws only the painted colors and the outline, without shadow or highlight. Set Illustration Mode back to Standard to undo |
+| Anime One-Step Shadow | All | Adds a single crisp shadow step to the painted colors. The shadow color is derived from the base color. Set Illustration Mode back to Standard to undo |
+| Manga Halftone | All | Fills shadows with halftone dots that grow in deeper shadow. The dot color is Shadow 1 Color |
+| Manga Hatching | All | Fills shadows with hatching, and cross-hatching in deep shadow. The line color is Shadow 1 Color |
+| Hand-Drawn Line | All | The outline wobbles slightly like a hand-drawn line and takes a deeper version of the base color |
+| Glowing Outline | All | The outline glows regardless of lighting, with streaks flowing upward. The color is Outline Glow Color |
+| Contact / Self Shadow | All | Adds thin shadows where fingers and collars touch, and shadows under the chin and from the arms onto the body (turn on Depth Texture in URP) |
+| Dark Lining | Skirts, capes, hair | Draws both sides and shades the inside. The lining color is Back Face Color |
 
 - Hair shadows require `GalaxyHairShadowFeature` in URP (add it with **Tools > GalaxyToon > 髪の影を有効にする** (Enable Hair Shadow)).
 - The iris area and cheek positions can be set automatically with **Tools > GalaxyToon > 瞳の範囲を探す** (Find Iris Area) and **頬の位置を探す** (Find Cheek Positions).
@@ -75,6 +87,11 @@ Overwrites only the surface look and keeps the current shadow, highlight, and ot
 | Clothes Soft | Soft fabric (cotton, knit). Blurry shadow, no gloss |
 | Clothes Latex | Latex and enamel. Crisp shadow, small sharp highlight, strong edge shine and reflection |
 | Clothes Leather | Leather (jackets, boots, belts). Slightly wide highlight, weak reflection, solid shadow |
+| Clothes Satin | Satin and silk. A smooth sheen stretched along the weave. Set its direction with Anisotropic Direction |
+| Clothes Denim | Denim and thick twill. A diagonal weave appears up close. No gloss |
+| Clothes Knit | Knitted sweaters and scarves. Stitches appear up close. Blurry shadow, softly whitened edges |
+| Iridescence (Aurora) | A rainbow film whose color changes with the view angle (aurora fabric, hologram, soap bubble) |
+| Starry Cloth | Stars and nebulae appear inside the fabric. Limit where they appear with the Starry Mask. Suits dark fabric |
 | Clothes Wet | Clothes wet from rain or water. The color sinks deep and the fabric loses volume and clings to the body (shrink 0.4 cm) |
 | Hair Wet | Rain-soaked hair. Hair clumps into strands (wet hair), loses volume (0.4 cm), and gradually darkens |
 | Leather Wet | Rain-soaked leather. Absorbs a little water and deepens in color, and gets surface gloss sooner than cloth. Does not shrink |
@@ -133,6 +150,12 @@ For buildings and props. Receives the scene's main light, ambient light, additio
 | Aircraft Skin | Airplane fuselage. Dull aluminum gloss with light grime and fine scratches (dirt 0.15, scratch 0.15) |
 | Rusted Metal | Abandoned iron. Red rust spreads over bare metal (rust 0.65) |
 | Dirty Metal | Well-used machines and tools. Soot and fine scratches on bare metal (dirt 0.5, scratch 0.3) |
+| Rubber / Tire | Tires, rubber hoses, shoe soles. A dull, wide, blurry gloss |
+| Ceramic | Tableware, vases, tiles. Soft shadow under the sharp gloss of a clear glaze |
+| Gold | Gold and brass. Also sets the main color to gold |
+| Copper | Copper and bronze. Also sets the main color to copper |
+| Snow | Piled snow. Soft bluish shadow with finely sparkling grains. Also sets the main color to white |
+| Ice | Ice and icicles. Transparent with distortion behind and white glowing edges. Set the color and transparency with Main Color (A) (turn on Opaque Texture in URP) |
 
 ## Reset
 

@@ -312,7 +312,7 @@ Shader "GalaxyShader/Toon"
         _MicroScale("細部の大きさ (1=ほぼ実物。大きいほど遠くから見える)", Range(0.25, 6)) = 1
         [Enum(Plain, 0, Twill, 1, Satin, 2, Knit, 3)] _MicroWeave("布の組織 (平織り・綾織り・繻子織り・編み)", Float) = 0
         _MicroDepth("布の糸の奥行き (視差)", Range(0, 1.5)) = 0.7
-        _MicroPrints("指紋の強さ (下の「指の腹」の所に出す)", Range(0, 1)) = 1
+        [HideInInspector] _MicroPrints("指紋の強さ (下の「指の腹」の所に出す)", Range(0, 1)) = 1
         _MicroUvMeters("UV 1 あたりの長さ (m。X=横 Y=縦)", Vector) = (1, 1, 0, 0)
         [HideInInspector] _MicroPad0("指の腹 1 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)
         [HideInInspector] _MicroPad1("指の腹 2 (XY=UV の中心 Z=指先の向き W=半径 mm。0=なし)", Vector) = (0, 0, 0, 0)

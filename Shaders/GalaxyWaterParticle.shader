@@ -3,7 +3,7 @@ Shader "GalaxyShader/WaterParticle"
 {
     Properties
     {
-        [Enum(Drop, 0, Bubble, 1, Streak, 2, Mist, 3, Glow, 4)] _Kind("種類 (しずく・泡・雨の筋・湯気・光の粒)", Float) = 0
+        [Enum(Drop, 0, Bubble, 1, Streak, 2, Mist, 3, Glow, 4, Lump, 5)] _Kind("種類 (しずく・泡・雨の筋・湯気・光の粒・投げた水)", Float) = 0
         [HDR] _Color("色", Color) = (1, 1, 1, 1)
         _Lit("光の色を受ける", Range(0, 1)) = 0.6
         _SoftDepth("物との境目をぼかす距離 (m)", Range(0, 2)) = 0
@@ -71,6 +71,19 @@ Shader "GalaxyShader/WaterParticle"
                 else if (_Kind < 2.5h)
                 {
                     alpha = (half)(smoothstep(1.0, 0.0, abs(i.uv.x)) * smoothstep(1.0, 0.2, abs(i.uv.y)));
+                }
+                else if (_Kind > 4.5h)
+                {
+                    // 投げた水: 粒ごとに形の違う、ちぎれたかたまり(頂点の色 R = 形の番号)
+                    float2 at = i.uv * 1.5 + i.color.r * 61.0;
+                    float2 e = float2(0.12, 0);
+                    float n0 = GalaxyWaterNoise(at), nx = GalaxyWaterNoise(at + e.xy), ny = GalaxyWaterNoise(at + e.yx);
+                    float body = 1.0 - r - (n0 - 0.3) * 0.75;
+                    float2 slope = (float2(nx, ny) - n0) / e.x * 0.75 + i.uv / max(r, 0.05) * r;
+                    half rim = (half)smoothstep(0.35, 0.02, body);
+                    add = (half)(smoothstep(0.78, 0.97, dot(normalize(float3(slope, 0.55)), normalize(float3(-0.5, 0.7, 0.6)))) * 0.9);
+                    alpha = (half)smoothstep(0.0, 0.1, body) * max(lerp(0.05h, 0.26h, rim), add.x * 0.8h);
+                    c.rgb = _Color.rgb * lerp(half3(0.62, 0.8, 0.9), half3(1, 1, 1), rim);
                 }
                 else if (_Kind > 3.5h)
                 {

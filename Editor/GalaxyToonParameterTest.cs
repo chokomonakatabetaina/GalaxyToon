@@ -23,7 +23,6 @@ namespace GalaxyToon.Editor
             public string Note;
         }
 
-        [MenuItem("Tools/GalaxyToon/開発用/全パラメータ・ライト反映フルテスト実行", false, 100)]
         public static void RunFullParameterTestMenu()
         {
             RunAllTests(out int passed, out int failed, out string report);

@@ -150,7 +150,6 @@ namespace GalaxyToon.Editor
             return true;
         }
 
-        [MenuItem("Tools/GalaxyToon/使っている機能の一覧", false, 62)]
         public static void Report()
         {
             var sets = new Dictionary<string, List<string>>();
