@@ -87,7 +87,7 @@ namespace GalaxyToon.Editor
                     using (new EditorGUILayout.HorizontalScope())
                     {
                         EditorGUILayout.PrefixLabel(new GUIContent(L("リセット", "Reset")));
-                        if (GUILayout.Button(new GUIContent(L("基本以外リセット", "Reset All but Basic"), L("テクスチャ・メインカラー・立体感・描画モード・描画する面はそのまま、ほかの項目を全部初期値に戻す。", "Keeps textures, main color, normal maps, render mode, and render face, and resets everything else to defaults.")), EditorStyles.miniButton))
+                        if (GUILayout.Button(new GUIContent(L("基本以外リセット", "Reset All but Basic"), L("「基本」の項目(メインテクスチャ・メインカラー・立体感など)と描画モード・描画する面はそのまま、ほかの項目を全部初期値に戻す(影のランプ・マットキャップ・マスクなど、ほかのテクスチャも外れる)。", "Keeps the Basic section (main texture, main color, normal maps), render mode, and render face, and resets everything else to defaults (other textures such as ramps, MatCaps, and masks are removed).")), EditorStyles.miniButton))
                             foreach (Object t in editor.targets) { Undo.RecordObject(t, "基本以外リセット"); ResetExceptBase((Material)t); }
                     }
                 }
@@ -169,7 +169,7 @@ namespace GalaxyToon.Editor
             if (searching && hits == 0) EditorGUILayout.HelpBox(L($"「{search}」に合う項目はありません。", $"No properties match \"{search}\"."), MessageType.None);
 
             EditorGUILayout.Space(6f);
-            editor.RenderQueueField();
+            using (new EditorGUI.DisabledScope(true)) editor.RenderQueueField(); // 描画順は Apply が描画モードと「描画順のずらし」から決め直すので、表示だけ
             DisplaySettings();
             if (EditorGUI.EndChangeCheck()) foreach (Object target in editor.targets) Apply((Material)target); // モード・キーワードを揃える
         }

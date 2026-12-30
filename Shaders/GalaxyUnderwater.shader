@@ -37,7 +37,11 @@ Shader "Hidden/GalaxyToon/Underwater"
                 float2 uv = i.texcoord;
                 float t = _GalaxyWaterPlane.z;
                 float aspect = _ScreenParams.x / _ScreenParams.y;
-                float3 nearWS = WorldAt(uv, UNITY_NEAR_CLIP_VALUE);
+                #if UNITY_REVERSED_Z
+                    float3 nearWS = WorldAt(uv, 1.0);
+                #else
+                    float3 nearWS = WorldAt(uv, 0.0); // WorldAt が -1〜1 に直す(UNITY_NEAR_CLIP_VALUE を渡すと二重になる)
+                #endif
                 float above = nearWS.y - GalaxyWaterHeight(nearWS.xz);
                 bool inside = GalaxyWaterInside(nearWS.xz);
                 bool under = inside && above < 0.0;

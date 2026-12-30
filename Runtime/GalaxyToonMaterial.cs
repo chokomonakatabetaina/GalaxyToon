@@ -303,10 +303,10 @@ namespace GalaxyToon
             new Preset { Environment = true, Name = "服 皮製品", Tooltip = "革(ジャケット・ブーツ・ベルト)。やや広いハイライトと弱い映り込み、しっかりした影。",
                 Floats = new[] { ("_Shade1Soft", 0.08f), ("_SpecularSize", 0.06f), ("_SpecularSoft", 0.1f), ("_Metallic", 0f), ("_Smoothness", 0.45f), ("_ReflectionStrength", 0.3f), ("_ReflectionSteps", 3f), ("_RimFalloff", 3f) },
                 Colors = new[] { ("_SpecularColor", new Color(1f, 0.97f, 0.92f, 0.3f)), ("_RimColor", new Color(1f, 1f, 1f, 0.15f)), ("_AnisoColor", new Color(1f, 1f, 1f, 0f)) } },
-            new Preset { Environment = true, Name = "服 濡れ", Tooltip = "雨や水で濡れた服。色が濃く沈み、張りが無くなってふくらみが減り、体に沿う(縮み 1.5cm)。つやは控えめ。雨は表面で跳ね返り、流れるしずくは少量。量は GalaxyToonEffects の wet・rain で動く。",
+            new Preset { Environment = true, Name = "服 濡れ", Tooltip = "雨や水で濡れた服。色が濃く沈み、張りが無くなってふくらみが減り、体に沿う(縮み 0.4cm)。つやは控えめ。雨は表面で跳ね返り、流れるしずくは少量。量は GalaxyToonEffects の wet・rain で動く。",
                 Floats = new[] { ("_UseFx", 1f), ("_WetAmount", 1f), ("_WetReceive", 1f), ("_WetDarken", 0.8f), ("_WetSoak", 0.7f), ("_WetGloss", 0.2f), ("_WetShrink", 0.4f), ("_RainReceive", 1f), ("_RainFlowAmount", 0.08f), ("_RainSplash", 1f), ("_RainRipples", 0f), ("_SweatReceive", 0f), ("_SweatAmount", 0f), ("_LiquidAmount", 0f) },
                 Colors = new (string, Color)[0] },
-            new Preset { Environment = true, Name = "髪 濡れ", Tooltip = "雨に濡れた髪。当たった雨が小さく跳ね返り、少量の水滴が流れる。隙間が多いので布のようにじわじわ色が濃くなる(染み込み 0.5)。水で毛が束になり(濡れ髪)、ふくらみが縮む(1cm)。量は GalaxyToonEffects の wet で動く。",
+            new Preset { Environment = true, Name = "髪 濡れ", Tooltip = "雨に濡れた髪。当たった雨が小さく跳ね返り、少量の水滴が流れる。隙間が多いので布のようにじわじわ色が濃くなる(染み込み 0.5)。水で毛が束になり(濡れ髪)、ふくらみが縮む(0.4cm)。量は GalaxyToonEffects の wet で動く。",
                 Floats = new[] { ("_UseFx", 1f), ("_WetAmount", 1f), ("_WetReceive", 1f), ("_WetDarken", 0.7f), ("_WetSoak", 0.5f), ("_WetGloss", 0.5f), ("_WetShrink", 0.4f), ("_HairWet", 1f), ("_HairWetClumps", 40f), ("_SweatReceive", 0.3f), ("_SweatScale", 60f), ("_SweatSize", 0.2f), ("_RainReceive", 1f), ("_RainRipples", 0f), ("_RainFlowAmount", 0.12f), ("_RainSplash", 1f), ("_AnisoSharpness", 60f), ("_AnisoBorder", 0.5f), ("_AnisoBlur", 0.15f), ("_AnisoShadowMask", 0.5f), ("_LiquidAmount", 0f) },
                 Colors = new[] { ("_AnisoColor", new Color(1f, 0.97f, 0.92f, 0.5f)) } },
             new Preset { Environment = true, Name = "肌 雨", Tooltip = "雨に打たれた肌。皮脂があるので水は染み込まず、すぐに水滴が玉になって流れ落ちる(染み込み 0、水滴と流れるしずく、薄いつや)。波紋は出さない。",
@@ -471,6 +471,8 @@ namespace GalaxyToon
             SetKeyword(material, "_NORMALMAP2", material.GetTexture("_Bump2Map") != null);
             Color emission = material.GetColor("_EmissionColor"), emission2 = material.GetColor("_Emission2Color");
             SetKeyword(material, "_EMISSION", emission.maxColorComponent > 0f || (material.GetTexture("_Emission2Map") != null && emission2.maxColorComponent > 0f));
+            // 発光があればライトマップへ焼く(既定の EmissiveIsBlack のままだと、焼くときに Meta パスの発光が使われない)
+            material.globalIlluminationFlags = material.IsKeywordEnabled("_EMISSION") ? MaterialGlobalIlluminationFlags.BakedEmissive : MaterialGlobalIlluminationFlags.EmissiveIsBlack;
             for (int i = 1; i <= 3; i++) SetKeyword(material, "_LAYER" + i, material.GetTexture($"_Layer{i}Tex") != null);
             SetKeyword(material, "_HAIR_SHADOW", material.GetFloat("_HairShadowReceive") > 0f);
             SetKeyword(material, "_EYE", material.GetFloat("_UseEye") > 0.5f);
@@ -487,6 +489,7 @@ namespace GalaxyToon
             material.SetShaderPassEnabled("ShadowCaster", !transparent);
             material.SetShaderPassEnabled("DepthOnly", !transparent);
             material.SetShaderPassEnabled("DepthNormals", !transparent);
+            GalaxyToonDepthRequest.Add(material);
         }
     }
 }

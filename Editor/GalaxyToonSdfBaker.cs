@@ -44,7 +44,9 @@ namespace GalaxyToon.Editor
         private void OnGUI()
         {
             EditorGUILayout.HelpBox(L("顔・体・髪のメッシュから SDF 影マップ(R=光が右から G=光が左から)を作ります。\nヒエラルキーで Renderer を選ぶか、下に入れてください。", "Creates an SDF shadow map (R = light from the right, G = light from the left) from a face, body, or hair mesh.\nSelect a Renderer in the Hierarchy or set it below."), MessageType.Info);
+            EditorGUI.BeginChangeCheck();
             target = (Renderer)EditorGUILayout.ObjectField(new GUIContent(L("対象の Renderer", "Target Renderer"), L("SkinnedMeshRenderer か MeshRenderer。スキンメッシュは基本の姿勢(バインドポーズ)で作ります。", "A SkinnedMeshRenderer or MeshRenderer. Skinned meshes are baked in the bind pose.")), target, typeof(Renderer), true);
+            if (EditorGUI.EndChangeCheck()) { materialIndex = 0; savePath = ""; }
             if (target == null) return;
 
             Material[] mats = target.sharedMaterials;

@@ -17,7 +17,7 @@ namespace GalaxyToon
         {
             public Renderer renderer;
             public SkinnedMeshRenderer skinned;
-            public Mesh mesh;
+            public Mesh mesh, shared;
             public readonly List<Vector3> vertices = new List<Vector3>();
             public readonly List<int> triangles = new List<int>();
             public readonly List<float> areas = new List<float>();
@@ -98,7 +98,7 @@ namespace GalaxyToon
                     receives |= m != null && m.HasProperty("_RainSplash") && m.GetFloat("_RainSplash") > 0f;
                 var sourceMesh = skinned != null ? skinned.sharedMesh : filter.sharedMesh;
                 if (!receives || sourceMesh == null) continue;
-                var surface = new Surface { renderer = source, skinned = skinned, mesh = skinned != null ? new Mesh { name = "Rain surface snapshot" } : Instantiate(sourceMesh) };
+                var surface = new Surface { renderer = source, skinned = skinned, shared = sourceMesh, mesh = skinned != null ? new Mesh { name = "Rain surface snapshot" } : Instantiate(sourceMesh) };
                 if (skinned != null) skinned.BakeMesh(surface.mesh, true); // 拡大率を外して焼く(あとで TransformPoint が掛けるので、2 重になる)
                 surface.mesh.GetVertices(surface.vertices);
                 // BakeMesh also works for imported meshes with Read/Write disabled.
@@ -146,6 +146,8 @@ namespace GalaxyToon
                 if (source == null || !source.enabled || !source.gameObject.activeInHierarchy || !source.isVisible) continue;
                 if (surface.skinned != null)
                 {
+                    // メッシュを替えられたら作り直す(三角形の番号が古いままだと、頂点の数が合わずに毎回例外になる)
+                    if (surface.skinned.sharedMesh != surface.shared) { OnDisable(); return; }
                     surface.skinned.BakeMesh(surface.mesh, true);
                     surface.mesh.GetVertices(surface.vertices);
                 }
@@ -195,7 +197,7 @@ namespace GalaxyToon
                     }
                 }
             }
-            if (bottomDripsPerSecond > 0f && surfaces.Count > 0)
+            if (bottomDripsPerSecond > 0f && surfaces.Count > 0 && surfaces[0].renderer != null)
             {
                 dripRemainder += bottomDripsPerSecond * effects.rain * dt;
                 int count = Mathf.FloorToInt(dripRemainder);

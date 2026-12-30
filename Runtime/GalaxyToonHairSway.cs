@@ -89,6 +89,11 @@ namespace GalaxyToon
 
         private void LateUpdate()
         {
+            if (head == null && Time.unscaledTime >= nextScan)
+            {
+                OnEnable(); // モデルをあとから読み込んだキャラ: 頭を 1 秒ごとに探し直す
+                if (head == null) nextScan = Time.unscaledTime + 1f;
+            }
             if (head == null) return;
             if (Time.unscaledTime >= nextScan) FindTargets();
             if (targets.Count == 0) return;

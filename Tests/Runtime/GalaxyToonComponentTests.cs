@@ -54,6 +54,33 @@ namespace GalaxyToon.Tests
             return smr;
         }
 
+        /// <summary>Disturb でたたいた水面に、波が立つ(どのタイミングで呼んでも消えない)。</summary>
+        [UnityTest]
+        public IEnumerator Water_DisturbMakesRipples()
+        {
+            var water = Keep(new GameObject("Water")).AddComponent<GalaxyWater>();
+            yield return null;
+            water.Disturb(water.transform.position, 0.3f, -0.05f);
+            yield return new WaitForSeconds(0.2f); // フレーム数ではなく時間で待つ(速い環境では 5 フレームで計算が 1 歩も進まない)
+            var sim = (RenderTexture)Shader.GetGlobalTexture("_GalaxyWaterSim");
+            var read = Keep(new Texture2D(sim.width, sim.height, TextureFormat.RGBAHalf, false, true));
+            RenderTexture.active = sim;
+            read.ReadPixels(new Rect(0, 0, sim.width, sim.height), 0, 0);
+            RenderTexture.active = null;
+            float most = 0f;
+            foreach (Color c in read.GetPixels()) most = Mathf.Max(most, Mathf.Abs(c.r));
+            Assert.Greater(most, 1e-4f);
+        }
+
+        [Test]
+        public void Lighting_ReadsOnlyLightingJson()
+        {
+            Assert.IsNull(GalaxyToonLighting.FromJson("{\"name\":\"other\"}"));
+            Assert.IsNull(GalaxyToonLighting.FromJson("{ broken"));
+            Assert.IsNull(GalaxyToonLighting.FromJson("{\"kind\":\"galaxyToonLighting\", broken"));
+            Assert.IsNotNull(GalaxyToonLighting.FromJson(GalaxyToonLighting.Capture("test").ToJson()));
+        }
+
         private static int NearestVertex(Mesh mesh, Vector3 local)
         {
             Vector3[] v = mesh.vertices; int best = 0;

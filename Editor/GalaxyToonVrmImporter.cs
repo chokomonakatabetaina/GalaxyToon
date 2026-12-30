@@ -85,8 +85,11 @@ namespace GalaxyToon.Editor
 
             var file = EditorUtility.OpenFilePanel("質感の JSON", Path.GetDirectoryName(vrmPath), "json");
             if (string.IsNullOrEmpty(file)) return;
-            var data = JsonUtility.FromJson<GalaxyToonVrmData>(File.ReadAllText(file));
-            if (data == null || Build(vrmPath, data) == null) Debug.LogWarning("質感の JSON を当てられませんでした：" + file);
+            GalaxyToonVrmData data = null;
+            try { data = JsonUtility.FromJson<GalaxyToonVrmData>(File.ReadAllText(file)); }
+            catch (ArgumentException) { } // 壊れた JSON は例外にしない
+            // マテリアルの入っていない JSON(光の JSON など)では作らない(前に作った Prefab を、質感なしで上書きしない)
+            if (data == null || data.materials == null || data.materials.Count == 0 || Build(vrmPath, data) == null) Debug.LogWarning("質感の JSON を当てられませんでした：" + file);
         }
 
         /// <summary>VRM の質感の設定：VRM の extras、無ければ横の「名前.galaxytoon.json」。無ければ null。</summary>
@@ -135,7 +138,14 @@ namespace GalaxyToon.Editor
                     importer.SaveAndReimport();
                 }
             var textures = data.images.Select((image, i) => LoadImage(image, i, folder + "/Textures", vrmTextures)).ToList();
-            var materials = data.materials.Select(m => SaveMaterial(m, textures, $"{folder}/Materials/{Safe(m.name)}.mat")).ToList();
+            // 同じ名前(大文字と小文字だけが違う名前も)のマテリアルが 1 つのファイルに重ならないよう、2 つ目からは番号を付ける
+            var usedMaterialPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var materials = data.materials.Select(m =>
+            {
+                var path = $"{folder}/Materials/{Safe(m.name)}.mat";
+                for (var n = 2; !usedMaterialPaths.Add(path); n++) path = $"{folder}/Materials/{Safe(m.name)}_{n}.mat";
+                return SaveMaterial(m, textures, path);
+            }).ToList();
 
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(source);
             try
@@ -703,7 +713,9 @@ namespace GalaxyToon.Editor
             var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
             var m = existing != null ? existing : new Material(shader);
             m.shader = shader;
-            m.name = data.name;
+            // 書き出し元で外したテクスチャが、前に作ったマテリアルに残らないよう、いったん全部外す
+            if (existing != null) foreach (var key in m.GetTexturePropertyNames()) m.SetTexture(key, null);
+            m.name = Path.GetFileNameWithoutExtension(path);
             foreach (var f in data.floats) if (m.HasProperty(f.key)) m.SetFloat(f.key, f.value);
             foreach (var c in data.colors) if (m.HasProperty(c.key)) m.SetColor(c.key, new Color(c.x, c.y, c.z, c.w));
             foreach (var v in data.vectors) if (m.HasProperty(v.key)) m.SetVector(v.key, new Vector4(v.x, v.y, v.z, v.w));
@@ -716,6 +728,7 @@ namespace GalaxyToon.Editor
             }
 
             m.shaderKeywords = data.keywords.ToArray();
+            if (shader.name == "GalaxyShader/Toon") GalaxyToonMaterial.Apply(m); // 半透明が影・輪郭線を描かないように、パスの有効/無効も揃える
             m.renderQueue = data.renderQueue;
             if (existing == null) AssetDatabase.CreateAsset(m, path);
             else EditorUtility.SetDirty(m);

@@ -199,6 +199,7 @@ namespace GalaxyToon
             skin.SetBlendShapeWeight(si, 100f); skin.BakeMesh(open, true);
             skin.SetBlendShapeWeight(si, prev);
             Vector3[] vc = closed.vertices, vo = open.vertices;
+            DestroyObj(closed); DestroyObj(open);
             Matrix4x4 m = skin.transform.localToWorldMatrix;
             Transform root = skin.transform.root;
             Vector3 right = root.right, up = root.up, fwd = root.forward;
@@ -240,7 +241,6 @@ namespace GalaxyToon
             }
             if (upper < 0) { Debug.LogWarning("[StickyStrings] 上唇が見つかりません。"); return; }
             vertexA = upper; vertexB = lower;
-            DestroyObj(closed); DestroyObj(open);
             Debug.Log($"[StickyStrings] 上唇 {upper} / 下唇 {lower}");
         }
 

@@ -32,7 +32,7 @@ namespace GalaxyToon.Editor
         private readonly List<Entry> entries = new List<Entry>();
         private readonly List<GameObject> roots = new List<GameObject>();
         private bool overwrite;
-        private string folder = "";
+        private string folder = "", autoFolder = ""; // autoFolder: 自動で入れた保存先(手で変えていなければ、選び直したキャラに合わせ直す)
         private bool addFace = true, findEyes = true, bakeOutline = true, hairShadow = true;
         private Vector2 scroll;
         private string message;
@@ -44,7 +44,7 @@ namespace GalaxyToon.Editor
             w.Collect();
         }
 
-        private void OnSelectionChange() { Collect(); Repaint(); }
+        private void OnSelectionChange() { if (folder == autoFolder) folder = ""; Collect(); Repaint(); }
 
         // ---------------------------------------------------------------- 画面
 
@@ -170,7 +170,7 @@ namespace GalaxyToon.Editor
             }
             foreach (Object o in Selection.objects) if (o is Material m) Add(m, null);
 
-            if (string.IsNullOrEmpty(folder)) folder = DefaultFolder();
+            if (string.IsNullOrEmpty(folder)) folder = autoFolder = DefaultFolder();
             message = null;
         }
 
@@ -213,6 +213,7 @@ namespace GalaxyToon.Editor
             int group = Undo.GetCurrentGroup();
             var log = new StringBuilder();
             var usedPaths = new HashSet<string>();
+            foreach (Entry e in entries) if (e.include && e.kind != SourceKind.GalaxyToon) usedPaths.Add(AssetDatabase.GetAssetPath(e.material)); // 元のマテリアルがある場所を保存先にしても、元を上書きしない
             int migrated = 0;
             bool anyHair = false;
 

@@ -47,10 +47,10 @@ void GalaxyApplyHairBand(inout half3 color, Varyings input, half3 albedo, half3 
     float amp = _RingBandSway * 0.3;
     if (_RingBandStyle < 0.5h) wave = 0.5 - 0.5 * cos(2.0 * PI * f);
     else if (_RingBandStyle < 1.5h) wave = 1.0 - abs(2.0 * f - 1.0);
-    else if (_RingBandStyle < 2.5h) wave = r1;
-    else { d -= amp * (f - 0.5) * 2.0; wave = 0.5; }
+    else wave = r1;
     // 毛束が 1 画素より細くなる遠くでは、平均の形に寄せる
     float detail = saturate(1.5 - suWidth * 2.0);
+    if (_RingBandStyle >= 2.5h) { d -= amp * (f - 0.5) * 2.0 * detail; wave = 0.5; }
     wave = lerp(0.5, wave, detail);
     float vary = _RingBandIrregular * detail;
     float top = half0 * (1.0 + (r1 - 0.5) * vary) + amp * (wave - 0.5);

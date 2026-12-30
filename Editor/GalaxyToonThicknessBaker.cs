@@ -50,7 +50,13 @@ namespace GalaxyToon.Editor
             EditorGUILayout.HelpBox(
                 L("メッシュの肉厚を測り、SSS 用の厚みマップ(白い所 = 耳・鼻先・指先など薄く透ける部位)を作ります。\nヒエラルキーで Renderer を選ぶか、下に入れてください。", "Measures the thickness of the mesh and creates a thickness map for SSS (white = thin, translucent parts such as ears, nose tip, and fingertips).\nSelect a Renderer in the Hierarchy or set it below."),
                 MessageType.Info);
+            EditorGUI.BeginChangeCheck();
             _target = (Renderer)EditorGUILayout.ObjectField(new GUIContent(L("対象の Renderer", "Target Renderer")), _target, typeof(Renderer), true);
+            if (EditorGUI.EndChangeCheck())
+            {
+                _materialIndex = 0;
+                _savePath = "";
+            }
             if (_target == null)
             {
                 return;

@@ -127,6 +127,7 @@ namespace GalaxyToon
             Shader.PropertyToID("_RingBandCenter"), Shader.PropertyToID("_RingBandUp"), Shader.PropertyToID("_RingBandForward"),
             Shader.PropertyToID("_GalaxyWetBody"),
             Shader.PropertyToID("_GalaxyLocalLightDir"), Shader.PropertyToID("_GalaxyLocalLightColor"),
+            Shader.PropertyToID("_HairSwayOffset"), Shader.PropertyToID("_HairSwayOffsetPrev"), Shader.PropertyToID("_HairSwayPivot"), Shader.PropertyToID("_HairSwayPivotPrev"), Shader.PropertyToID("_HairSwayUp"),
         };
         private static readonly int[] KeepFloats =
         {

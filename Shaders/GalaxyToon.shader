@@ -226,7 +226,7 @@ Shader "GalaxyShader/Toon"
         [HDR] _AnisoColor("異方性ハイライトの色 (A=強さ)", Color) = (1, 1, 1, 0)
         [Enum(Tangent, 0, Bitangent, 1)] _AnisoDirection("異方性ハイライトの向き (髪の流れ)", Float) = 1
         _AnisoShift("異方性ハイライトの位置ずらし", Range(-1, 1)) = 0
-        _AnisoSharpness("異方性ハイライトの細さ", Range(1, 200)) = 40
+        _AnisoSharpness("異方性ハイライトの細さ", Range(1, 300)) = 40
         _AnisoBorder("異方性ハイライトの境界", Range(0, 1)) = 0.5
         _AnisoBlur("異方性ハイライトのぼかし", Range(0, 1)) = 0.1
         _AnisoSoftLobe("毛束のツヤの階調 (0=帯、1=なめらかな光沢)", Range(0, 1)) = 0
@@ -235,7 +235,7 @@ Shader "GalaxyShader/Toon"
         _AnisoJitterScale("天使の輪の毛束ギザギザ細かさ (UV 1 あたりの束数)", Range(5, 150)) = 35
         [HDR] _Aniso2Color("天使の輪 2本目の色 (A=強さ。サブの細いハイライト帯)", Color) = (1, 1, 1, 0)
         _Aniso2Shift("天使の輪 2本目の位置ずらし", Range(-1, 1)) = 0.18
-        _Aniso2Sharpness("天使の輪 2本目の細さ", Range(1, 200)) = 90
+        _Aniso2Sharpness("天使の輪 2本目の細さ", Range(1, 300)) = 90
         [Enum(Anisotropic, 0, MatCap, 1, UV2Band, 2, HairMapR, 3, VertexRing, 4, HeadBand, 5)] _RingMode("天使の輪の作り方 (頭の帯=頭の向きに合わせた帯を毛束の形で切る / 異方性=髪の流れと光 / マットキャップ=見る向きで決まる輪 / UV2 の帯=メッシュの 2 番目の UV で帯を引く / 髪の陰影マップの R=異方性の輪を描いた範囲だけに出す / 頂点の輪=UV4 の x に持たせた範囲だけに出す)", Float) = 0
         [HideInInspector] _HairLookRealism("髪の質感 (-1=未使用、0〜1=リアル寄り)", Float) = -1
         [ToggleUI] _HairMapOn("髪の陰影マップ (HM) を使う", Float) = 0
@@ -615,6 +615,20 @@ Shader "GalaxyShader/Toon"
         [HideInInspector] _SpecularMask_Stash("", 2D) = "white" {}
         [HideInInspector] _SheerMask_Stash("", 2D) = "white" {}
         [HideInInspector] _NetDentMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _ShadeMap_Stash("", 2D) = "white" {}
+        [HideInInspector] _ShadowBiasMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _HairMap_Stash("", 2D) = "white" {}
+        [HideInInspector] _RingTex_Stash("", 2D) = "white" {}
+        [HideInInspector] _RingBandMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _EdgeMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _MatCapMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _ZOffsetMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _StarryMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _IlmTex_Stash("", 2D) = "white" {}
+        [HideInInspector] _IlmLut_Stash("", 2D) = "white" {}
+        [HideInInspector] _NoseLineMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _InflateMask_Stash("", 2D) = "white" {}
+        [HideInInspector] _SoftMask_Stash("", 2D) = "white" {}
     }
 
     SubShader
@@ -643,6 +657,7 @@ Shader "GalaxyShader/Toon"
 
             HLSLPROGRAM
             #pragma target 3.0
+            #pragma editor_sync_compilation // エディタで仮の水色表示を出さない(本体は 1 組み合わせのコンパイルに 40 秒ほどかかり、その間に再生すると水色のキャラが写る)。初回だけ、終わるまでエディタが待つ
             #pragma vertex GalaxyToonVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonFrag
@@ -719,6 +734,7 @@ Shader "GalaxyShader/Toon"
 
             HLSLPROGRAM
             #pragma target 3.0
+            #pragma editor_sync_compilation
             #pragma vertex GalaxyToonOutlineVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonOutlineFrag
@@ -744,6 +760,7 @@ Shader "GalaxyShader/Toon"
 
             HLSLPROGRAM
             #pragma target 3.0
+            #pragma editor_sync_compilation
             #pragma vertex GalaxyToonShadowVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonShadowFrag
@@ -765,6 +782,7 @@ Shader "GalaxyShader/Toon"
 
             HLSLPROGRAM
             #pragma target 3.0
+            #pragma editor_sync_compilation
             #pragma vertex GalaxyToonDepthVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonDepthFrag
@@ -784,6 +802,7 @@ Shader "GalaxyShader/Toon"
 
             HLSLPROGRAM
             #pragma target 3.0
+            #pragma editor_sync_compilation
             #pragma vertex GalaxyToonMetaVert
             #pragma fragment GalaxyToonMetaFrag
             #pragma multi_compile_local _ _ALPHATEST_ON
@@ -826,6 +845,7 @@ Shader "GalaxyShader/Toon"
 
             HLSLPROGRAM
             #pragma target 3.0
+            #pragma editor_sync_compilation
             #pragma vertex GalaxyToonDepthVert
             #pragma multi_compile_instancing // GPU インスタンシング(RenderMeshInstanced)用
             #pragma fragment GalaxyToonDepthNormalsFrag
@@ -848,6 +868,7 @@ Shader "GalaxyShader/Toon"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma editor_sync_compilation
             #pragma vertex GalaxyToonMotionVert
             #pragma fragment GalaxyToonMotionFrag
             #pragma multi_compile_instancing
@@ -870,6 +891,7 @@ Shader "GalaxyShader/Toon"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma editor_sync_compilation
             #pragma vertex GalaxyToonObjectIdVert
             #pragma fragment GalaxyToonObjectIdFrag
             #pragma multi_compile_instancing

@@ -66,8 +66,8 @@ Section **Anisotropic Highlight (Hair Angel Ring)**. A long, thin highlight alon
 | Shape the Angel Ring with the Highlight Ramp | When ON, the ring's shape and color come from the Highlight Ramp |
 | Angel Ring Jitter Strength / Scale | Makes the ring wave up and down along the strands |
 | Second Angel Ring Color / Shift / Sharpness | Adds a thinner secondary ring (A is the strength) |
-| Ring Mode | **Anisotropic**: ring from hair flow and light<br>**MatCap**: ring from the view direction (a sphere with a ring drawn in "Ring Texture")<br>**UV2 Band**: a band along the second UV (shifts with view height)<br>**Hair Map R**: the hair map R limits the ring area<br>**Vertex Ring**: only inside the area stored in the x of UV4 of the mesh |
-| Head Band | A band aligned to the front of the head, cut into strand shapes. It does not depend on the mesh or UVs, so every hairstyle gets the band at the same height. Needs **Galaxy Toon Face** on the character root.<br>**Shape**: thickness, separate top / bottom blur, position, strand count, height variation, shape (wave, peak, step, slant), gaps, pointed ends, irregularity, arch, tilt<br>**Motion**: light (brightness only; the band stays in place), view height, lock to the head front, fade at the sides and back<br>**Color**: vertical and horizontal gradients, hair color mix, blend mode, mask |
+| Ring Mode | **Anisotropic**: ring from hair flow and light<br>**MatCap**: ring from the view direction (a sphere with a ring drawn in "Ring Texture")<br>**UV2 Band**: a band along the second UV (shifts with view height)<br>**Hair Map R**: the hair map R limits the ring area<br>**Vertex Ring**: only inside the area stored in the x of UV4 of the mesh<br>**Head Band** (`HeadBand`): a band placed by the head direction and cut into strand shapes (see the next row) |
+| Head Band (when Ring Mode is HeadBand) | Select **HeadBand** in Ring Mode to use it. Its color and strength come from the Anisotropic Highlight Color (A = strength). A band aligned to the front of the head, cut into strand shapes. It does not depend on the mesh or UVs, so every hairstyle gets the band at the same height. Needs **Galaxy Toon Face** on the character root.<br>**Shape**: thickness, separate top / bottom blur, position, strand count, height variation, shape (wave, peak, step, slant), gaps, pointed ends, irregularity, arch, tilt<br>**Motion**: light (brightness only; the band stays in place), view height, lock to the head front, fade at the sides and back<br>**Color**: vertical and horizontal gradients, hair color mix, blend mode, mask |
 | Ring Texture / Ring Offset / Ring View Shift | Used by the MatCap and UV2 band modes |
 | Hair Map (HM) | G = strand shading (darker = shadow), R = angel ring area. Neutral point and strength decide how much the painted strands override the light |
 | Hair Map Strand Color | Multiplies the hair color by the B channel of the hair map (darker = stronger strand). 0 = unused |
@@ -75,8 +75,6 @@ Section **Anisotropic Highlight (Hair Angel Ring)**. A long, thin highlight alon
 | <img src="../Images/82_Dual_Angel_Ring.png" width="320" alt="Dual Angel Ring"> | <img src="../Images/83_Angel_Ring_MatCap.png" width="320" alt="Angel Ring (MatCap)"> |
 |---|---|
 | Dual Angel Ring | Angel Ring (MatCap) |
-| Wet Hair | When wet, hair clumps into strands, the gaps darken, and the angel ring gets thin and sharp. The amount is the Wet value |
-| Wet Hair Clump Density | Number of clumps (per UV unit) |
 
 ## Backlight
 
@@ -147,7 +145,7 @@ Skin texture, pores and fingerprints, cloth yarns, single hairs and cuticles, an
 
 | Setting | Description |
 |---|---|
-| Detail Type | None, skin, cloth, hair, or iris. Iris needs the eye section (iris center and size) |
+| Detail Type | None, skin, cloth, hair, or iris. Iris needs **Use Eye Effects** turned on in the Eyes section, with **Iris 1 / 2 Area** and **Iris Radius** set |
 | Detail Strength | 0 turns it off |
 | Detail Size | 1 is roughly life size. Larger values are visible from farther away |
 | Cloth Structure | Plain, twill, satin, or knit |

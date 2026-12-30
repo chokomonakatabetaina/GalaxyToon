@@ -20,6 +20,7 @@ Shader "GalaxyShader/WaterParticle"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
@@ -32,12 +33,14 @@ Shader "GalaxyShader/WaterParticle"
             half _SoftDepth;
             CBUFFER_END
 
-            struct Attributes { float4 positionOS : POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; };
+            struct Attributes { float4 positionOS : POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
 
             Varyings Vert(Attributes i)
             {
                 Varyings o;
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = i.color;
@@ -47,6 +50,7 @@ Shader "GalaxyShader/WaterParticle"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float r = length(i.uv);
                 half3 light = lerp(half3(1, 1, 1), GetMainLight().color + SampleSH(float3(0, 1, 0)), _Lit);
                 half4 c = _Color * i.color;
@@ -83,7 +87,7 @@ Shader "GalaxyShader/WaterParticle"
                     float scene = LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(i.positionCS)), _ZBufferParams);
                     alpha *= (half)saturate((scene + TransformWorldToView(i.positionWS).z) / _SoftDepth);
                 }
-                return half4(c.rgb * light + add * 0.8h, saturate(alpha * c.a));
+                return half4(MixFog(c.rgb * light + add * 0.8h, (half)InitializeInputDataFog(float4(i.positionWS, 1.0), 0.0)), saturate(alpha * c.a));
             }
             ENDHLSL
         }

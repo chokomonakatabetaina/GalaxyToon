@@ -39,9 +39,11 @@ Each effect has an **amount** and a **receive strength**.
 | Wet Gloss | Gloss strength of wet surfaces |
 | Soak | Concrete, stone, cloth: wet areas darken in patches. The patches spread as wetness increases until the whole surface is dark |
 | Shrink When Wet | Cloth and fur lose volume and cling to the body. Inward offset along the normal at wet 1 (cm). 4–6 for fluffy tails |
+| Wet Hair | Raise it on hair materials. When wet, hair clumps into strands, the gaps darken, and the angel ring gets thin and sharp. The amount is the Wet value |
+| Wet Hair Clump Density | Number of clumps (per UV unit) |
 
 - Sweating also makes the whole skin slightly wet and glossy.
-- For wet hair, combine with **Wet Hair** in [Anisotropic Highlight](shader-highlight.md#anisotropic-highlight).
+- For wet hair, raise **Wet Hair** above; the angel ring in [Anisotropic Highlight](shader-highlight.md#anisotropic-highlight) gets thin and sharp with it.
 
 ## Sweat
 

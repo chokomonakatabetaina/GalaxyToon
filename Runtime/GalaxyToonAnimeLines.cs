@@ -56,7 +56,7 @@ namespace GalaxyToon
             }
 
             var data = camera.GetUniversalAdditionalCameraData();
-            if (data == null || data.scriptableRenderer == null) return;
+            if (data == null || data.scriptableRenderer == null || data.renderType == CameraRenderType.Overlay) return; // 重ねるカメラ(UI・武器)に、線と光をもう一度掛けない
             pass ??= new AnimeLinePass();
             pass.Setup(material, settings);
             data.scriptableRenderer.EnqueuePass(pass);
@@ -160,7 +160,7 @@ namespace GalaxyToon
                     source = temp;
                 }
 
-                if (!source.Equals(resources.activeColorTexture)) resources.cameraColor = source;
+                if (!source.Equals(resources.activeColorTexture)) GalaxyScreenFeatureBase.SetScreen(renderGraph, frameData, resources.activeColorTexture, source);
             }
         }
     }

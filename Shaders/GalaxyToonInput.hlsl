@@ -1016,7 +1016,7 @@ half GalaxyDissolve(float2 uv, float3 positionOS)
             {
                 // 位置: 向きに沿って 0→1。ノイズで境目をギザギザにする
                 float3 fromOrigin = TransformObjectToWorld(positionOS) - (_DissolveWorld > 0.5h ? 0 : UNITY_MATRIX_M._m03_m13_m23);
-                float along = (dot(fromOrigin, normalize(_DissolveDirection.xyz)) - _DissolveStart) / max(_DissolveDirection.w, 1e-3);
+                float along = (dot(fromOrigin, SafeNormalize(_DissolveDirection.xyz)) - _DissolveStart) / max(_DissolveDirection.w, 1e-3);
                 value = saturate(along + (noise - 0.5) * _DissolveNoiseAmount);
             }
             if (_DissolveInvert > 0.5h) value = 1.0 - value;                  // 逆: 先に消える所から先に現れる

@@ -75,8 +75,8 @@ Overwrites only the surface look and keeps the current shadow, highlight, and ot
 | Clothes Soft | Soft fabric (cotton, knit). Blurry shadow, no gloss |
 | Clothes Latex | Latex and enamel. Crisp shadow, small sharp highlight, strong edge shine and reflection |
 | Clothes Leather | Leather (jackets, boots, belts). Slightly wide highlight, weak reflection, solid shadow |
-| Clothes Wet | Clothes wet from rain or water. The color sinks deep and the fabric loses volume and clings to the body (shrink 1.5 cm) |
-| Hair Wet | Rain-soaked hair. Hair clumps into strands (wet hair), loses volume (1 cm), and gradually darkens |
+| Clothes Wet | Clothes wet from rain or water. The color sinks deep and the fabric loses volume and clings to the body (shrink 0.4 cm) |
+| Hair Wet | Rain-soaked hair. Hair clumps into strands (wet hair), loses volume (0.4 cm), and gradually darkens |
 | Leather Wet | Rain-soaked leather. Absorbs a little water and deepens in color, and gets surface gloss sooner than cloth. Does not shrink |
 
 The amounts can be changed during gameplay with `wet` / `sweat` / `liquid` / `rain` on `GalaxyToonEffects`.
@@ -107,7 +107,7 @@ Add `GalaxyTeleport` to play the teleport automatically (outfit swaps are suppor
 
 ## Environment
 
-For buildings and props. Receives the scene's main light, ambient light, additional lights, and shadows from other objects. No outline.
+For buildings and props. Receives the scene's main light, ambient light, additional lights, and shadows from other objects. No outline. The **Wood Grain, Raw Wood, PET Bottle, Lace, and Water** buttons are in the **Skin / Cloth Surface** row of the Inspector.
 
 | Preset | Contents |
 |---|---|
@@ -138,4 +138,4 @@ For buildings and props. Receives the scene's main light, ambient light, additio
 
 | Button | Contents |
 |---|---|
-| Reset All but Basic | Keeps textures, Main Color, normal maps, Render Mode, and Render Face, and resets everything else to defaults |
+| Reset All but Basic | Keeps the Basic section (main texture, Main Color, normal maps), Render Mode, and Render Face, and resets everything else to defaults (other textures such as ramps, MatCaps, and masks are removed) |

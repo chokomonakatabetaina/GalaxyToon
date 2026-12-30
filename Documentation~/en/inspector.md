@@ -57,7 +57,7 @@ Choosing a render mode automatically sets blending, ZWrite, the render queue, an
 
 ## Render Queue Offset
 
-Set text, decals, and stickers layered on the same surface to **+1**. They are drawn after the surface below and no longer disappear into it. The range is -5 to +5.
+Set text, decals, and stickers layered on the same surface to **+1**. They are drawn after the surface below and no longer disappear into it. The range is -9 to +9.
 
 Materials that use face shading (cylinder or sphere normals) are drawn 10 earlier automatically when the offset is 0. Hair hidden behind the face is then skipped, which makes close-ups cheaper.
 
@@ -76,7 +76,7 @@ Press a button named after a body part or material to fill in matching values at
 | Add (on top of current) | Adds only sweat, liquid, dirt, or effects without changing other values. Can be stacked |
 | Character Finish | Adds polish such as hair shadow, eyes, glitter, and fade when close |
 
-**Reset All but Basic** keeps textures, Main Color, normal maps, Render Mode, and Render Face, and resets everything else to defaults.
+**Reset All but Basic** keeps the Basic section (main texture, Main Color, normal maps), Render Mode, and Render Face, and resets everything else to defaults (other textures such as ramps, MatCaps, and masks are removed).
 
 See [Presets](presets.md) for the contents of each preset.
 

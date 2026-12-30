@@ -390,6 +390,9 @@ namespace GalaxyToon.Tests
             Assert.That(AssetDatabase.GetAssetPath(toon.GetComponent<MeshFilter>().sharedMesh), Does.StartWith(Temp + "/OutlineNormals/"));
             Assert.AreEqual(otherMesh, other.GetComponent<MeshFilter>().sharedMesh, "GalaxyToon でない物は変えない");
             Assert.AreEqual(1, GalaxyToonOutlineNormalBaker.Bake(root, Temp + "/OutlineNormals"), "焼いた物の焼き直し");
+            Mesh rebaked = toon.GetComponent<MeshFilter>().sharedMesh; var uv8 = new List<Vector3>(); rebaked.GetUVs(7, uv8);
+            Assert.AreEqual(rebaked.vertexCount, uv8.Count, "焼き直しても UV8 が残る");
+            Assert.AreEqual(rebaked.vertexCount, rebaked.uv.Length, "焼き直しても UV が残る");
             // プレハブアセットも焼ける
             Object.DestroyImmediate(temp);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, Temp + "/Root.prefab");
@@ -694,6 +697,36 @@ namespace GalaxyToon.Tests
             Assert.AreNotEqual(before, GalaxyToonTools.ShaderOff);
             GalaxyToonTools.ToggleShaderOff();
             Assert.AreEqual(before, GalaxyToonTools.ShaderOff);
+        }
+
+        /// <summary>取り込んだ Prefab に部品が付き、同じ名前のマテリアルが 1 つにまとまらず、外したテクスチャが残らない。</summary>
+        [Test, Explicit("使っている URP Renderer に機能を足す")]
+        public void VrmImporter_BuildsComponentsAndMaterials()
+        {
+            var root = Keep(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            var source = Temp + "/Model.prefab"; // Build は GameObject のアセットなら読める(VRM の取り込みの部品が無くても試せる)
+            PrefabUtility.SaveAsPrefabAsset(root, source);
+            GalaxyToonVrmData.MaterialData Data(float cutoff) => new GalaxyToonVrmData.MaterialData
+            {
+                name = "Body", shader = "GalaxyShader/Toon", renderQueue = 2000,
+                floats = { new GalaxyToonVrmData.FloatValue { key = "_Cutoff", value = cutoff } },
+            };
+            var data = new GalaxyToonVrmData();
+            data.materials.Add(Data(0.25f));
+            data.materials.Add(Data(0.75f));
+            data.components.Add(new GalaxyToonVrmData.ComponentData { path = "", type = typeof(GalaxyToonEffects).AssemblyQualifiedName, json = "{\"wet\":0.5}" });
+
+            var built = AssetDatabase.LoadAssetAtPath<GameObject>(GalaxyToonVrmImporter.Build(source, data));
+            Assert.IsNotNull(built.GetComponent<GalaxyToonEffects>());
+            Assert.AreEqual(0.5f, built.GetComponent<GalaxyToonEffects>().wet);
+            var folder = Temp + "/Model_GalaxyToon/Materials/";
+            var first = AssetDatabase.LoadAssetAtPath<Material>(folder + "Body.mat");
+            Assert.AreEqual(0.25f, first.GetFloat("_Cutoff"));
+            Assert.AreEqual(0.75f, AssetDatabase.LoadAssetAtPath<Material>(folder + "Body_2.mat").GetFloat("_Cutoff"));
+
+            first.SetTexture("_BumpMap", Texture2D.normalTexture);
+            GalaxyToonVrmImporter.Build(source, data);
+            Assert.IsNull(first.GetTexture("_BumpMap"));
         }
 
         [Test]

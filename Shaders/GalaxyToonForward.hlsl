@@ -900,7 +900,7 @@ half4 GalaxyToonFrag(Varyings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANT
     }
     else
     {
-        albedo.rgb = GalaxyTexLineKeep(albedo.rgb, input.uv, input.positionWS);
+        albedo.rgb = GalaxyTexLineKeep(albedo.rgb, _EYE ? eye.uv : input.uv, input.positionWS); // 瞳はずらした UV で引く(元の UV だと瞳が二重になる)
     }
     // アルファ・トゥ・カバレッジ: しきい値の所で切らず、縁の 1 ピクセルを MSAA のサンプルの割合で覆う(ずっと薄い所だけ切る)
     if (_AlphaToMask > 0.5h) clip(albedo.a - _Cutoff * 0.5h); else GalaxyToonClip(albedo.a);

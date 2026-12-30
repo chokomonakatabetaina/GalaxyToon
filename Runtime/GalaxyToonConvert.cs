@@ -222,7 +222,7 @@ namespace GalaxyToon
             Texture gloss = Tex(src, "_MetallicGlossMap");
             if (copyGloss || gloss != null)
             {
-                dst.SetFloat("_Metallic", Flt(src, 0f, "_Metallic"));
+                dst.SetFloat("_Metallic", gloss != null ? 1f : Flt(src, 0f, "_Metallic")); // マップがあるとき、元のシェーダーは _Metallic を使わずマップの R をそのまま使う
                 dst.SetFloat("_Smoothness", Flt(src, 0f, "_Smoothness", "_Glossiness"));
                 if (gloss != null) dst.SetTexture("_MetallicGlossMap", gloss);
             }

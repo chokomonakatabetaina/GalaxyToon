@@ -334,8 +334,10 @@ Creates GalaxyToon materials and a prefab from a VRM that carries GalaxyToon set
 What is created:
 
 - Materials, textures, and the prefab go into a `name_GalaxyToon` folder next to the VRM.
+- The contents of this folder are rebuilt every time the VRM is reimported. Duplicate anything you want to edit by hand out of the folder first (or uncheck the menu item above to stop the automatic build).
 - If the settings include the lighting and screen settings at export time, a `name_Scene` prefab is created too (global Volume, directional lights, ambient light and backlight). Place one in the scene.
 - The hair shadow and character shadow features are added to the active URP Renderer if they are missing.
+- References held by components (the fur material of Galaxy Toon Fur, the face of Galaxy Tears, the anchors and skin of Galaxy Sticky Strings) are not carried over by the VRM. Set them again after import.
 
 A package that imports VRM files must be installed separately. GalaxyToon does not include one.
 
@@ -392,12 +394,12 @@ Since 1.0.3 the tool logic lives in Runtime classes, so scripts in a built app c
 | Class (namespace `GalaxyToon`) | What it does |
 |---|---|
 | `GalaxyToonMaterial.Apply(material)` | Sets keywords, render queue, and pass states to match the values. Call it after changing values from a script |
-| `GalaxyToonMaterial.ApplyPreset(material, "髪")` | Applies a preset by name (returns true if found) |
+| `GalaxyToonMaterial.ApplyPreset(material, "髪")` | Applies a preset by name (returns true if found). "金属" exists in both Character and Environment; the Character one is applied. For the Environment one, call `System.Array.Find(GalaxyToonMaterial.EnvironmentPresets, p => p.Name == "金属").Apply(material)` and then `GalaxyToonMaterial.Apply(material)` |
 | `GalaxyToonConvert.Detect(material)` / `Convert(...)` | Detects another shader's material and creates a `GalaxyShader/Toon` material from it |
 | `GalaxyToonEyeFinder.TryFind(...)` / `TryFindCheeks(...)` | Finds the iris UV areas / cheek UV positions |
 | `GalaxyToonSdf.Bake(...)` | Builds the pixels of an SDF shadow map |
 | `GalaxyToonThickness.Bake(...)` | Builds the pixels of a thickness map |
 
-- The functions that read mesh vertices (eyes, cheeks, SDF, thickness) need meshes imported with **Read/Write** enabled.
+- The functions that read mesh vertices (eyes, cheeks, SDF, thickness) and See-Through Bangs need meshes imported with **Read/Write** enabled.
 - In a project that imported the unitypackage over 1.0.2 or earlier, `GalaxyToonEyeFinder.cs` stays in the `Editor` folder and cannot be called from a built app. Move it to `Assets/GalaxyToon/Runtime` (or delete `Assets/GalaxyToon` and import again). If you only use it inside the Editor, it works as it is.
 - `GalaxyToon.Editor.GalaxyToonGUI.Apply` / `ApplyPreset` and `GalaxyToonMigrator.Detect` / `Convert` still work. Only the source-kind type moved to `GalaxyToonConvert.SourceKind`.

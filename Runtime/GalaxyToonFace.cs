@@ -150,7 +150,19 @@ namespace GalaxyToon
         public static readonly List<GalaxyToonFace> Instances = new List<GalaxyToonFace>();
         public static int ActiveCount => Instances.Count;
         private void OnEnable() { if (!Instances.Contains(this)) Instances.Add(this); }
-        private void OnDisable() => Instances.Remove(this);
+        private void OnDisable()
+        {
+            Instances.Remove(this);
+            // 入れた向きと位置を消す(残すと、止めたあとにキャラが動いても古い位置のまま: 顔の球・遠近の除去・頭の帯・毛先がずれる)。0 ならシェーダーは Face なしの見え方になる
+            if (block == null) return;
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (!r.HasPropertyBlock()) continue;
+                r.GetPropertyBlock(block);
+                foreach (int id in new[] { FaceForwardId, FaceRightId, FaceUpId, FaceCenterId, HeadForwardId, PerspectiveCenterId, RingBandCenterId, TipRestRowId }) block.SetVector(id, Vector4.zero);
+                r.SetPropertyBlock(block);
+            }
+        }
 
         /// <summary>頭ボーンを探し、向きの基準を取る。スクリプトの再読み込みで中身が消えたとき(エディタ)は LateUpdate から呼び直す。</summary>
         private void Setup()

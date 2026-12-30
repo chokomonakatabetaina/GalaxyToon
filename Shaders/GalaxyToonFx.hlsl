@@ -102,7 +102,7 @@ half3 GalaxyBumpFromHeight(half3 n, float3 positionWS, float h, half scale)
     float3 r2 = cross(n, dpdx);
     float det = dot(dpdx, r1);
     float3 grad = sign(det) * (ddx(h) * r1 + ddy(h) * r2);
-    return (half3)normalize(abs(det) * n - grad * scale);
+    return abs(det) > 0.0 ? (half3)normalize(abs(det) * n - grad * scale) : n; // 原点から遠く、位置の差が 0 に丸まった画素では傾けない(normalize(0) を避ける)
 }
 
 // ---- 泡: UV 上のセルに泡を1つずつ置き、なめらかにつなげる(smooth min)。大・中・小の3層を重ねて、大きな泡のすき間を小さな泡が埋める。

@@ -222,12 +222,12 @@ namespace GalaxyToon.Editor
                         if (p == "_VolumeReceive")
                         {
                             volume.enabled = true;
-                            Shader.SetGlobalVector("_GalaxyVolumeA", new Vector4(1f, 0.3f, -0.5f, 0.2f));
-                            Shader.SetGlobalVector("_GalaxyVolumeB", new Vector4(0.6f, 0.7f, 1f, 0.5f));
+                            RenderPipelineManager.beginCameraRendering += SetVolumeGlobals;
                         }
                         Color[] before = Render();
                         string change = Change(shader, mat, i, p, TextureFor);
                         Color[] after = Render();
+                        RenderPipelineManager.beginCameraRendering -= SetVolumeGlobals;
                         tested++;
                         float diff = MaxDiff(before, after);
                         if (diff < Threshold)
@@ -240,6 +240,7 @@ namespace GalaxyToon.Editor
             }
             finally
             {
+                RenderPipelineManager.beginCameraRendering -= SetVolumeGlobals;
                 Shader.SetGlobalVector("_AdvToonLightDir", oldDir);
                 Shader.SetGlobalVector("_AdvToonLightColor", oldColor);
                 Shader.SetGlobalFloat("_GalaxyToonOff", oldOff);
@@ -263,6 +264,13 @@ namespace GalaxyToon.Editor
             }
 
             return $"確かめた項目 {tested} / 描画が変わらなかった項目 {dead}\n" + sb;
+        }
+
+        // Volume Feature を一度でも作ると、フレームの始めに値を 0 へ戻す処理がエディタに残る。その後(カメラごとの始め)に入れる
+        private static void SetVolumeGlobals(ScriptableRenderContext context, Camera camera)
+        {
+            Shader.SetGlobalVector("_GalaxyVolumeA", new Vector4(1f, 0.3f, -0.5f, 0.2f));
+            Shader.SetGlobalVector("_GalaxyVolumeB", new Vector4(0.6f, 0.7f, 1f, 0.5f));
         }
 
         // 見出し・項目ごとに、効き目が見える前提を足す(光の向き・色、半透明、元の値など)

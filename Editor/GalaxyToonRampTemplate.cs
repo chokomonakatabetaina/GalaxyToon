@@ -129,7 +129,7 @@ namespace GalaxyToon.Editor
         [SerializeField] private Gradient[] _gradients;
         [SerializeField] private string[] _rowLabels = { "段0: 肌 (SSS血色帯つき)", "段1: 髪 (2段影)", "段2: 服 (ソフト2段)", "段3: 金属 (コントラスト+照り返し)", "段4", "段5", "段6", "段7" };
         private bool _livePreview = true;
-        private string _savePath = "";
+        private string _savePath = "", _autoSavePath = "";
         private Texture2D _previewTex;
         private string _message;
 
@@ -386,9 +386,9 @@ namespace GalaxyToon.Editor
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (string.IsNullOrEmpty(_savePath))
+                if (string.IsNullOrEmpty(_savePath) || _savePath == _autoSavePath) // 手で変えていなければ、選び直したマテリアルに合わせ直す
                 {
-                    _savePath = DefaultSavePath();
+                    _savePath = _autoSavePath = DefaultSavePath();
                 }
                 _savePath = EditorGUILayout.TextField(new GUIContent(L("保存先 (.png)", "Save Path (.png)")), _savePath);
                 if (GUILayout.Button(L("選ぶ", "Pick"), GUILayout.Width(44f)))

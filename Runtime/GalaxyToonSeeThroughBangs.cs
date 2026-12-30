@@ -82,11 +82,18 @@ namespace GalaxyToon
             foreach (var r in renderers) idle.ExceptWith(r.sharedMaterials);
             foreach (var r in renderers)
             {
-                if (r.sharedMesh == null || r.name.EndsWith(TipsSuffix)) continue;
+                // 持ち主のいない前髪の写し(キャラを Instantiate で写すと付いてくる)は消す。残すと前髪が 2 重に描かれる
+                if (r.name.EndsWith(TipsSuffix))
+                {
+                    if (r.GetComponentInParent<GalaxyToonSeeThroughBangs>(true) == this) { r.enabled = false; Destroy(r.gameObject); } // 下に付けた別のキャラの写しは消さない
+                    continue;
+                }
+                if (r.sharedMesh == null) continue;
                 var hair = HairSlots(r);
                 checkedSources[r] = (r.sharedMesh, hair);
                 var subs = Enumerable.Range(0, Mathf.Min(hair.Length, r.sharedMesh.subMeshCount)).Where(i => hair[i] != null).ToList();
                 if (subs.Count == 0) continue;
+                if (!r.sharedMesh.isReadable) Debug.LogWarning("[SeeThroughBangs] 髪のメッシュ「" + r.sharedMesh.name + "」は Read/Write がオフです。ビルドしたアプリでは読めないので、前髪が透けません(モデルの取り込み設定でオンにしてください)", r);
                 Mesh bangs = ExtractBangs(r, subs);
                 if (bangs == null) continue; // このメッシュには前髪がない(後ろ髪など): 元のまま不透明で描く
                 createdMeshes.Add(bangs);
@@ -322,9 +329,12 @@ namespace GalaxyToon
 
         private static SkinnedMeshRenderer CopyRenderer(SkinnedMeshRenderer src, string name, Mesh mesh, Material[] mats)
         {
-            var go = new GameObject(name);
+            var go = new GameObject(name) { layer = src.gameObject.layer }; // 髪と同じレイヤー(キャラだけを写すカメラでも、前髪が抜けない)
             go.transform.SetParent(src.transform, false);
             var r = go.AddComponent<SkinnedMeshRenderer>();
+            r.renderingLayerMask = src.renderingLayerMask;
+            r.lightProbeUsage = src.lightProbeUsage;
+            r.probeAnchor = src.probeAnchor;
             r.sharedMesh = mesh;
             r.bones = src.bones;
             r.rootBone = src.rootBone;

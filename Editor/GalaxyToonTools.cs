@@ -64,6 +64,7 @@ namespace GalaxyToon.Editor
 
             var added = new List<string>();
             var already = new List<string>();
+            var seen = new HashSet<UnityEngine.Rendering.Universal.ScriptableRendererData>(); // 名前ではなく物で見分ける(別のフォルダの同じ名前の Renderer を飛ばさない)
             // 機能を作ることと、Renderer の一覧に入れることを、1 回の「元に戻す」にまとめる
             // (別々だと、元に戻すで機能だけが消えて一覧に空の欄が残り、URP が毎フレームエラーを出す)
             Undo.IncrementCurrentGroup();
@@ -72,7 +73,7 @@ namespace GalaxyToon.Editor
             foreach (var pipeline in pipelines)
                 foreach (var data in pipeline.rendererDataList)
                 {
-                    if (data == null || already.Contains(data.name) || added.Contains(data.name)) continue;
+                    if (data == null || !seen.Add(data)) continue;
                     if (data.rendererFeatures.Any(f => f is T)) { already.Add(data.name); continue; }
                     // サブアセットとして足し、一覧と ID の対応表に入れる
                     var feature = ScriptableObject.CreateInstance<T>();

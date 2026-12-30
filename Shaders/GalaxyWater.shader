@@ -39,6 +39,7 @@ Shader "GalaxyShader/Water"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
@@ -65,12 +66,14 @@ Shader "GalaxyShader/Water"
             half _PuddleAmount;
             CBUFFER_END
 
-            struct Attributes { float4 positionOS : POSITION; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
 
             Varyings Vert(Attributes i)
             {
                 Varyings o;
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
                 if (_Puddle < 0.5h) o.positionWS.y = GalaxyWaterHeight(o.positionWS.xz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
@@ -193,6 +196,7 @@ Shader "GalaxyShader/Water"
 
             half4 Frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float2 uv = GetNormalizedScreenSpaceUV(i.positionCS);
                 float3 toCamera = GetWorldSpaceViewDir(i.positionWS);
                 float dist = length(toCamera);
@@ -219,7 +223,7 @@ Shader "GalaxyShader/Water"
                     half sparkle = pow(saturate(dot(N, normalize(V + sun.direction))), _SunSharp) * _SunColor.a * sun.shadowAttenuation;
                     half alpha = saturate(damp * 0.42h + pool * saturate(fresnel));
                     half3 wet = refl * pool * fresnel + _SunColor.rgb * light * sparkle * pool;
-                    return half4(wet / max(alpha, 0.05h), alpha);
+                    return half4(MixFog(wet / max(alpha, 0.05h), (half)InitializeInputDataFog(float4(i.positionWS, 1.0), 0.0)), alpha);
                 }
 
                 // 屈折: 水の厚みの分だけ、後ろの景色をずらして引く
@@ -287,7 +291,7 @@ Shader "GalaxyShader/Water"
                     color += _SunColor.rgb * light * glint * _SunColor.a;
                     color += light * smoothstep(0.1h, 0.5h, foam) * 0.25h + contact * 0.3h * light;
                 }
-                return half4(color, 1);
+                return half4(MixFog(color, (half)InitializeInputDataFog(float4(i.positionWS, 1.0), 0.0)), 1);
             }
             ENDHLSL
         }

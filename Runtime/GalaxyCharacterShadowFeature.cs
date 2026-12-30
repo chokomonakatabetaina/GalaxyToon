@@ -153,6 +153,7 @@ namespace GalaxyToon
                         cmd.SetGlobalVector(ShadowBiasId, d.bias);
                         cmd.SetGlobalVector(LightDirectionId, d.lightDirection);
                         cmd.SetGlobalDepthBias(1f, 2.5f);
+                        cmd.DisableShaderKeyword("_CASTING_PUNCTUAL_LIGHT_SHADOW"); // 前のフレームの点光源・スポットの影が残したキーワードを消す(光の向きでずらす)
                         foreach (var (r, m, sub, p) in d.draws)
                         {
                             if (r != null && m != null) cmd.DrawRenderer(r, m, sub, p);

@@ -63,8 +63,8 @@ namespace GalaxyToon
         private Mesh baked;
         private List<int>[] neighbors;
         private Vector3[] worldPos, worldNrm;
-        private readonly Vector3[] pts = new Vector3[64];
-        private readonly float[] rad = new float[64];
+        private readonly Vector3[] pts = new Vector3[201]; // 流れ道は最大 201 点(出始め + 200 歩)
+        private readonly float[] rad = new float[201];
 
         private void OnEnable()
         {

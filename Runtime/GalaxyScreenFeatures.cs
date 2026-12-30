@@ -23,6 +23,13 @@ namespace GalaxyToon
 
         protected override void Dispose(bool disposing) => CoreUtils.Destroy(material);
 
+        /// <summary>描いた物を、次からの画面の色にする。重ねたカメラの途中(最後でないカメラ)では、URP が次のカメラへ渡すのは元のテクスチャだけなので、そこへ写し戻す。</summary>
+        internal static void SetScreen(RenderGraph renderGraph, ContextContainer frameData, TextureHandle screen, TextureHandle drawn)
+        {
+            if (frameData.Get<UniversalCameraData>().resolveFinalTarget) frameData.Get<UniversalResourceData>().cameraColor = drawn;
+            else renderGraph.AddBlitPass(drawn, screen, Vector2.one, Vector2.zero, passName: "GalaxyToon Copy Back");
+        }
+
         /// <summary>画面の色を、マテリアルのパスで描き直す（描いたものを次からの画面の色にする）。</summary>
         internal static void DrawScreen(RenderGraph renderGraph, ContextContainer frameData, Material material, int pass, string name, bool readsDepthNormals = false)
         {
@@ -43,7 +50,7 @@ namespace GalaxyToon
                 }
             }
 
-            resources.cameraColor = destination;
+            SetScreen(renderGraph, frameData, source, destination);
         }
     }
 }

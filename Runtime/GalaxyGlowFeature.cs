@@ -28,7 +28,7 @@ namespace GalaxyToon
 
         public override void Create()
         {
-            pass = new GlowPass(this) { renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing };
+            pass = new GlowPass(this) { renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing, requiresIntermediateTexture = true };
         }
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
@@ -71,7 +71,7 @@ namespace GalaxyToon
                     builder.UseGlobalTexture(GlowTexId);
                 }
 
-                resources.cameraColor = destination;
+                GalaxyScreenFeatureBase.SetScreen(renderGraph, frameData, source, destination);
             }
         }
     }

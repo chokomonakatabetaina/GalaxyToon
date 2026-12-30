@@ -147,6 +147,7 @@ namespace GalaxyToon
         private ParticleSystem drops, bubbles;
         private MaterialPropertyBlock block;
         private Vector2 flowed;
+        private Vector2 simCenter; // 波紋のテクスチャが、いま写している中心
         private float simTime, clock, nextFind, lastRealtime, lens;
         private bool cameraWasUnder;
         private UnderwaterPass pass;
@@ -223,6 +224,7 @@ namespace GalaxyToon
             if (surfaceMaterial == null) ownSurface = Make("GalaxyShader/Water");
             simA = NewSim();
             simB = NewSim();
+            simCenter = SimCenter();
             surface = new GameObject("Surface") { hideFlags = ObjectFlags, layer = gameObject.layer };
             surface.transform.SetParent(transform, false);
             surfaceFilter = surface.AddComponent<MeshFilter>();
@@ -312,7 +314,7 @@ namespace GalaxyToon
 
         private void WriteGlobals()
         {
-            var center = SimCenter();
+            var center = simCenter;
             var p = transform.position;
             Shader.SetGlobalVector(PlaneId, new Vector4(p.y, 1f, clock, 0f));
             Shader.SetGlobalVector(AreaId, new Vector4(p.x, p.z, size.x * 0.5f, size.y * 0.5f));
@@ -336,7 +338,6 @@ namespace GalaxyToon
             flowed += flow * dt;
             if (meshSize != size) RebuildMesh();
             surfaceRenderer.sharedMaterial = Surface;
-            pointCount = 0;
             FindBodies(now);
             if (dt > 0f)
             {
@@ -347,8 +348,14 @@ namespace GalaxyToon
                 Shader.SetGlobalVectorArray(WetAtId, wetAt);
                 Shader.SetGlobalVector(WetPlaneId, new Vector4(SurfaceHeight, wetMargin, 0f, 0f));
                 Land();
+                int oneShots = pointCount; // 雨・泡の出どころは毎フレーム足すので持ち越さない(速いフレームほど増える)
                 AddRainAndSources();
-                Simulate(dt);
+                // 計算が進まなかったフレーム(60fps より速い)は、たたく高さの点(Disturb・入水・しずく)だけ次へ持ち越す。進んだら全部使い終わり
+                int kept = 0;
+                if (!Simulate(dt))
+                    for (int i = 0; i < oneShots; i++)
+                        if (points[i].w != 0f) { points[kept] = points[i]; pushes[kept] = pushes[i]; kept++; }
+                pointCount = kept;
             }
             WriteGlobals();
             lens = Mathf.Max(0f, lens - dt * 0.45f);
@@ -384,7 +391,7 @@ namespace GalaxyToon
 
         private void Track(Body body, float dt)
         {
-            if (body.Animator == null || !body.Animator.isActiveAndEnabled) return;
+            if (body.Animator == null || !body.Animator.gameObject.activeInHierarchy) return; // Animator を止めただけ(ラグドール・ポーズ)なら、骨は動くので濡れを追い続ける
             float level = SurfaceHeight;
             float scale = body.Animator.transform.lossyScale.y;
             int start = wetCount;
@@ -423,6 +430,7 @@ namespace GalaxyToon
                 wetCount++;
             }
 
+            if (!wet) wetCount = start; // 乾いている人は、濡れの枠(4 人ぶん)を使わない
             WriteWet(body, wet && wetStrength > 0.001f && wetCount > start ? new Vector4(start, wetCount - start, wetStrength, inWater ? 1f : 0f) : Vector4.zero);
         }
 
@@ -562,9 +570,10 @@ namespace GalaxyToon
                 AddPoint(new Vector3(c.x + Random.Range(-0.5f, 0.5f) * rippleArea, 0f, c.y + Random.Range(-0.5f, 0.5f) * rippleArea), 0.03f, -0.004f, Vector2.zero, 0f);
         }
 
-        private void Simulate(float dt)
+        /// <summary>波紋の計算を進める。1 歩でも進んだら true。</summary>
+        private bool Simulate(float dt)
         {
-            if (simMaterial == null) return;
+            if (simMaterial == null) return true;
             simTime = Mathf.Min(simTime + dt, SimStep * 4f);
             int steps = 0;
             while (simTime >= SimStep && steps < 4)
@@ -574,13 +583,18 @@ namespace GalaxyToon
                 simMaterial.SetVectorArray(PushesId, pushes);
                 simMaterial.SetInt(CountId, pointCount);
                 simMaterial.SetVector(StepId, new Vector4(0.28f, 0.992f, Mathf.Lerp(0.96f, 0.998f, foamKeep), 0f));
-                simMaterial.SetVector(ShiftId, new Vector4(flow.x, flow.y, 0f, 0f) * (SimStep / rippleArea));
+                // 波紋の中心が動いたぶん、前の絵をずらして読む(ずらさないと、波紋と泡が中心について来る)
+                var center = SimCenter();
+                var moved = (center - simCenter) / rippleArea;
+                simCenter = center;
+                simMaterial.SetVector(ShiftId, new Vector4(flow.x * SimStep / rippleArea + moved.x, flow.y * SimStep / rippleArea + moved.y, 0f, 0f));
                 Graphics.Blit(simA, simB, simMaterial, 0);
                 (simA, simB) = (simB, simA);
                 steps++;
                 // たたく高さは 1 回だけ(計算の回数で深さが変わらないように)
                 for (int i = 0; i < pointCount; i++) points[i].w = 0f;
             }
+            return steps > 0;
         }
 
         private void OnBeginCamera(ScriptableRenderContext context, Camera camera)
@@ -589,7 +603,7 @@ namespace GalaxyToon
             var data = camera.GetUniversalAdditionalCameraData();
             if (data == null || data.scriptableRenderer == null) return;
             data.scriptableRenderer.EnqueuePass(inputPass ??= new SurfaceInputPass());
-            if (underwaterMaterial == null) return;
+            if (underwaterMaterial == null || data.renderType == CameraRenderType.Overlay) return; // 重ねるカメラ(UI・武器)で、水中の色をもう一度掛けない
             var p = camera.transform.position;
             bool near = Inside(p) && p.y < SurfaceHeight + 0.35f + camera.nearClipPlane;
             if (camera == Camera.main)
@@ -650,7 +664,7 @@ namespace GalaxyToon
                 {
                     builder.UseAllGlobalTextures(true);
                 }
-                resources.cameraColor = target;
+                GalaxyScreenFeatureBase.SetScreen(renderGraph, frameData, source, target);
             }
         }
     }

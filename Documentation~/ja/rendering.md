@@ -84,7 +84,7 @@ Volume の **Add Override > GalaxyToon > Galaxy Toon** で、全キャラのリ�
 
 瞳など、調整を受けたくないマテリアルは、「トゥーンの強化」の **Volume の調整を受ける** をオフにします。
 
-Inspector の上にある **時間帯のプリセット**(標準・朝・昼・夕方・夜・雨)を押すと、光・影・リムの色、夜の量、彩度、明るさがまとめて入ります(輪郭線の太さは変えません)。スクリプトからは `GalaxyToonVolume.ApplyPreset(GalaxyToonTimeOfDay.Sunset)` のように呼べます。
+Inspector の上にある **時間帯のプリセット**(標準・朝・昼・夕方・夜・雨)を押すと、光・影・リムの色、夜の量、彩度、明るさがまとめて入ります(輪郭線の太さは変えません)。スクリプトからは、Volume Profile から取った `GalaxyToonVolume` に対して呼びます: `if (profile.TryGet(out GalaxyToonVolume volume)) volume.ApplyPreset(GalaxyToonTimeOfDay.Sunset);`
 
 ## Galaxy Audio React(音に反応する)
 

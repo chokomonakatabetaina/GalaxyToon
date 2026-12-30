@@ -24,7 +24,7 @@ Turn on **Depth Texture** and **Opaque Texture** in the URP asset.
 | Dry Seconds | Time until fully dry. 0 = never dries |
 
 To change the surface color or reflection, create a `GalaxyShader/Water` material and assign it to Surface Material.
-Set **Puddle** to 1 to use it as a wet layer over a wooden or stone floor.
+Set **水たまり** (Puddle) on that material to 1 to use it as a wet layer over a wooden or stone floor. (The `GalaxyShader/Water` material shows its properties in Japanese.)
 
 ## Script
 
@@ -42,3 +42,4 @@ For floating objects, rain and steam, use `GalaxyShader/WaterParticle` and `Gala
 - One water surface per scene.
 - Up to 4 characters can be wet at the same time.
 - Reflections show only what is on screen; elsewhere the sky color is used.
+- Transparent things below the water line (materials in Transparent render mode, particles) are not visible from above the water. The bubble particles show only while the camera is underwater.

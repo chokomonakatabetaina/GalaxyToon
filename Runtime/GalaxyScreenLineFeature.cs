@@ -47,7 +47,7 @@ namespace GalaxyToon
 
         public override void Create()
         {
-            pass = new LinePass(this) { renderPassEvent = RenderPassEvent.BeforeRenderingTransparents };
+            pass = new LinePass(this) { renderPassEvent = RenderPassEvent.BeforeRenderingTransparents, requiresIntermediateTexture = true };
             pass.ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal);
         }
 

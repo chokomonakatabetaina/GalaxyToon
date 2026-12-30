@@ -47,7 +47,9 @@ namespace GalaxyToon.Editor
         private void OnGUI()
         {
             EditorGUILayout.HelpBox(L("テクスチャの明るさから立体感(ノーマルマップ)を作ります。Renderer を選ぶとメインテクスチャが自動で入ります。", "Creates a normal map from the brightness of a texture. Select a Renderer to fill in its main texture automatically."), MessageType.Info);
+            EditorGUI.BeginChangeCheck();
             target = (Renderer)EditorGUILayout.ObjectField(new GUIContent(L("対象の Renderer (任意)", "Target Renderer (optional)")), target, typeof(Renderer), true);
+            if (EditorGUI.EndChangeCheck()) { materialIndex = 0; source = null; savePath = ""; }
             if (target != null)
             {
                 Material[] mats = target.sharedMaterials;
@@ -103,6 +105,8 @@ namespace GalaxyToon.Editor
 
         private void Bake()
         {
+            // この画面で作った物の作り直しは聞かない
+            if (File.Exists(savePath) && (preview == null || AssetDatabase.LoadAssetAtPath<Texture2D>(savePath) != preview) && !EditorUtility.DisplayDialog(L("ノーマルマップ", "Normal Map"), L($"{savePath} はすでにあります。上書きしますか？", $"{savePath} already exists. Overwrite?"), L("上書き", "Overwrite"), L("やめる", "Cancel"))) return;
             string path = GalaxyToonNormal.Bake(source, savePath, strength, blur, detailOnly ? detailRadius : 0, invert, maxTextureSize);
             preview = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             Material m = CurrentMaterial();

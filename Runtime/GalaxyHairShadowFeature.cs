@@ -17,7 +17,7 @@ namespace GalaxyToon
 
         public override void Create()
         {
-            pass = new RequestPass { renderPassEvent = RenderPassEvent.BeforeRenderingOpaques };
+            pass = new RequestPass { renderPassEvent = RenderPassEvent.AfterRenderingPrePasses }; // 250 だと 17.5 の Depth Priming で深度が写されない(AfterGBuffer はディファードだけ)
             // 止めた(非アクティブの)機能は値を入れ直さないので、毎フレームの始めに「使わない」に戻す
             RenderPipelineManager.beginContextRendering -= ResetGlobals;
             RenderPipelineManager.beginContextRendering += ResetGlobals;

@@ -20,8 +20,11 @@ namespace GalaxyToon
 
         public static GalaxyToonLighting FromJson(string json)
         {
-            if (string.IsNullOrEmpty(json)) return null;
-            var lighting = JsonUtility.FromJson<GalaxyToonLighting>(json);
+            // kind が書いてある JSON だけを読む(ほかの JSON を選んでも、空の光を組み立てて場面を暗くしない)。壊れた JSON は例外にせず null
+            if (string.IsNullOrEmpty(json) || !json.Contains("\"" + KindName + "\"")) return null;
+            GalaxyToonLighting lighting;
+            try { lighting = JsonUtility.FromJson<GalaxyToonLighting>(json); }
+            catch (System.ArgumentException) { return null; }
             return lighting != null && lighting.kind == KindName && lighting.scene != null ? lighting : null;
         }
 

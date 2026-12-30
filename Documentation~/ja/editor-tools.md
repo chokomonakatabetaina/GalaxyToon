@@ -333,8 +333,10 @@ GalaxyToon の設定を入れた VRM から、GalaxyToon のマテリアルと P
 作る物:
 
 - VRM の横の `名前_GalaxyToon` フォルダーに、マテリアル・テクスチャ・Prefab が入ります。
+- VRM を取り込み直すたびに、このフォルダーの中身は作り直されます。手で変えたい物は、フォルダーの外へ複製してから変えてください(自動で作りたくないときは、上のチェックを外します)。
 - 書き出したときの光と画面の設定があれば、`名前_Scene` Prefab も作ります(全体の Volume、平行光源、環境光と逆光)。シーンに 1 つ置いてください。
 - 髪の影とキャラ専用の影の機能が、使っている URP Renderer に無ければ足します。
+- コンポーネントが持つ参照(Galaxy Toon Fur のファーのマテリアル、Galaxy Tears の顔、Galaxy Sticky Strings の両端と肌)は、VRM では引き継がれません。取り込んだあとで入れ直してください。
 
 VRM を読むパッケージ(VRM のインポーター)は、別に入れてください。GalaxyToon には入っていません。
 
@@ -391,12 +393,12 @@ GalaxyToon の全マテリアルを、同じテクスチャのまま、URP 標�
 | クラス(名前空間 `GalaxyToon`) | できること |
 |---|---|
 | `GalaxyToonMaterial.Apply(material)` | 値に合わせて、キーワード・描画順・パスの有効/無効を揃える。値をスクリプトで変えたあとに呼ぶ |
-| `GalaxyToonMaterial.ApplyPreset(material, "髪")` | 名前でプリセットを当てる(見つかれば true) |
+| `GalaxyToonMaterial.ApplyPreset(material, "髪")` | 名前でプリセットを当てる(見つかれば true)。「金属」はキャラと背景に同じ名前があり、キャラの方が当たります。背景の金属は `System.Array.Find(GalaxyToonMaterial.EnvironmentPresets, p => p.Name == "金属").Apply(material)` のあと `GalaxyToonMaterial.Apply(material)` を呼びます |
 | `GalaxyToonConvert.Detect(material)` / `Convert(...)` | ほかのシェーダーのマテリアルを見分けて、`GalaxyShader/Toon` のマテリアルを作る |
 | `GalaxyToonEyeFinder.TryFind(...)` / `TryFindCheeks(...)` | 瞳の UV 範囲・頬の UV 位置を探す |
 | `GalaxyToonSdf.Bake(...)` | SDF 影マップの画素を作る |
 | `GalaxyToonThickness.Bake(...)` | 厚みマップの画素を作る |
 
-- メッシュの頂点を読む計算(瞳・頬・SDF・厚み)は、モデルの取り込み設定で **Read/Write** をオンにしたメッシュが要ります。
+- メッシュの頂点を読む計算(瞳・頬・SDF・厚み)と前髪の透過は、モデルの取り込み設定で **Read/Write** をオンにしたメッシュが要ります。
 - 1.0.2 以前の unitypackage に上書きで取り込んだプロジェクトでは、`GalaxyToonEyeFinder.cs` が `Editor` フォルダに残り、ビルドしたアプリから呼べません。`Assets/GalaxyToon/Runtime` へ移してください(`Assets/GalaxyToon` を消してから取り込み直しても同じです)。エディタの中で使うだけなら、そのままで動きます。
 - `GalaxyToon.Editor.GalaxyToonGUI.Apply` / `ApplyPreset` と `GalaxyToonMigrator.Detect` / `Convert` は、これまでどおり使えます。移行元の種類の型だけ `GalaxyToonConvert.SourceKind` に移りました。

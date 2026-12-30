@@ -22,7 +22,7 @@ namespace GalaxyToon
 
         public override void Create()
         {
-            pass = new PaintPass(this) { renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing };
+            pass = new PaintPass(this) { renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing, requiresIntermediateTexture = true };
         }
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)

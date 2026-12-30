@@ -103,5 +103,15 @@ namespace GalaxyToon
             Shader.SetGlobalFloat(LightLevelId, 0f);
             Shader.SetGlobalFloat(LightCeilingOffId, 0f);
         }
+
+        #if UNITY_EDITOR
+        // シーンには元の値を保存する(入れた値のまま保存すると、開き直したときにそれを「元の値」と覚えて、外しても戻らない)
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void KeepOriginalInSavedScene()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.sceneSaving += (scene, path) => { if (active.Count > 0) Restore(); };
+            UnityEditor.SceneManagement.EditorSceneManager.sceneSaved += scene => { if (active.Count > 0) active[active.Count - 1].Apply(); };
+        }
+        #endif
     }
 }

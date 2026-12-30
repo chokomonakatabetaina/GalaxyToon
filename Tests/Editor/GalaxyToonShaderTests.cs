@@ -77,6 +77,117 @@ namespace GalaxyToon.Tests
             Assert.IsEmpty(names.Where(n => !kept.Contains(AssetDatabase.GetAssetPath(Shader.Find(n)))).ToList());
         }
 
+        /// <summary>深度テクスチャを読む機能は、何も足していない URP Renderer でも、カメラの Depth Texture をオンにするだけで効く。</summary>
+        [TestCase("_DepthRim")]
+        [TestCase("_CreviceAO")]
+        [TestCase("_ContactShadow")]
+        public void DepthFeatures_WorkWithDepthTextureOnly(string toggle)
+        {
+            var created = new List<Object>();
+            bool async = ShaderUtil.allowAsyncCompilation;
+            ShaderUtil.allowAsyncCompilation = false;
+            try
+            {
+                var origin = new Vector3(0f, -3000f, 0f);
+                var material = new Material(Shader.Find(ToonShaderName));
+                material.SetColor("_BaseColor", new Color(0.4f, 0.3f, 0.3f));
+                material.SetColor("_RimColor", new Color(0.6f, 0.1f, 0.1f));
+                material.SetFloat("_CreviceStrength", 1f);
+                material.SetFloat("_ContactShadowLength", 10f);
+                material.SetFloat("_ContactShadowStrength", 1f);
+                var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                sphere.transform.position = origin;
+                var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                cube.transform.position = origin + new Vector3(0.2f, 0.2f, -0.5f);
+                cube.transform.localScale = Vector3.one * 0.1f;
+                sphere.GetComponent<Renderer>().sharedMaterial = cube.GetComponent<Renderer>().sharedMaterial = material;
+                var light = new GameObject("Light").AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.transform.rotation = Quaternion.Euler(45f, 200f, 0f) * Quaternion.Euler(0f, 180f, 0f);
+                var camera = new GameObject("Camera").AddComponent<Camera>();
+                camera.transform.position = origin + new Vector3(0f, 0f, -2.5f);
+                camera.fieldOfView = 35f;
+                camera.nearClipPlane = 0.1f;
+                camera.farClipPlane = 20f;
+                camera.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().requiresDepthTexture = true;
+                camera.targetTexture = new RenderTexture(128, 128, 24);
+                var read = new Texture2D(128, 128, TextureFormat.RGBA32, false);
+                created.AddRange(new Object[] { material, sphere, cube, light.gameObject, camera.gameObject, camera.targetTexture, read });
+
+                Color32[] Render(float on)
+                {
+                    material.SetFloat(toggle, on);
+                    GalaxyToonMaterial.Apply(material);
+                    // 前の描画の深度が残っていると、先に深度を用意しなくても効いて見える。何も無い画面を 1 度描いて消す
+                    sphere.SetActive(false); cube.SetActive(false);
+                    camera.Render();
+                    sphere.SetActive(true); cube.SetActive(true);
+                    camera.Render();
+                    RenderTexture.active = camera.targetTexture;
+                    read.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
+                    RenderTexture.active = null;
+                    return read.GetPixels32();
+                }
+
+                Color32[] off = Render(0f), shown = Render(1f);
+                Assert.Greater(off.Where((c, i) => Mathf.Abs(c.r - shown[i].r) > 8).Count(), 5, toggle);
+            }
+            finally
+            {
+                ShaderUtil.allowAsyncCompilation = async;
+                foreach (Object o in created) Object.DestroyImmediate(o);
+            }
+        }
+
+        /// <summary>カメラを重ねていても(UI・武器用の Overlay)、下のカメラに足した画面の効果が残る。</summary>
+        [Test]
+        public void ScreenEffects_StayUnderAnOverlayCamera()
+        {
+            var created = new List<Object>();
+            bool async = ShaderUtil.allowAsyncCompilation;
+            ShaderUtil.allowAsyncCompilation = false;
+            var others = Camera.allCameras.Where(c => c.CompareTag("MainCamera")).ToList();
+            foreach (Camera c in others) c.tag = "Untagged";
+            try
+            {
+                var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                sphere.transform.position = new Vector3(0f, -3000f, 0f);
+                var camera = new GameObject("Base") { tag = "MainCamera" }.AddComponent<Camera>();
+                camera.transform.position = sphere.transform.position + Vector3.back * 2.5f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.8f, 0.7f, 0.6f);
+                camera.targetTexture = new RenderTexture(64, 64, 24);
+                var overlay = new GameObject("Overlay").AddComponent<Camera>();
+                overlay.cullingMask = 0;
+                overlay.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().renderType = UnityEngine.Rendering.Universal.CameraRenderType.Overlay;
+                camera.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().cameraStack.Add(overlay);
+                var effect = new GameObject("Lines").AddComponent<GalaxyToonAnimeLines>();
+                effect.settings.glowStrength = 1f;
+                effect.settings.glowThreshold = 0f;
+                var read = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+                created.AddRange(new Object[] { sphere, camera.gameObject, overlay.gameObject, effect.gameObject, camera.targetTexture, read });
+
+                Color32[] Render(bool on)
+                {
+                    effect.enabled = on;
+                    camera.Render();
+                    RenderTexture.active = camera.targetTexture;
+                    read.ReadPixels(new Rect(0, 0, 64, 64), 0, 0);
+                    RenderTexture.active = null;
+                    return read.GetPixels32();
+                }
+
+                Color32[] off = Render(false), shown = Render(true);
+                Assert.Greater(off.Where((c, i) => Mathf.Abs(c.r - shown[i].r) > 8).Count(), 50);
+            }
+            finally
+            {
+                ShaderUtil.allowAsyncCompilation = async;
+                foreach (Object o in created) Object.DestroyImmediate(o);
+                foreach (Camera c in others) if (c != null) c.tag = "MainCamera";
+            }
+        }
+
         // ---- マテリアルの値の宣言
 
         /// <summary>Properties の値（テクスチャ以外）は UnityPerMaterial に、UnityPerMaterial の値は Properties にある（SRP Batcher が効き、値が正しく入る）。</summary>

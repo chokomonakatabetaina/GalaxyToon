@@ -84,6 +84,9 @@ Setting names are written as they appear when the Inspector language is set to *
 - Fixed depth-based effects and screen effects with orthographic cameras and single-pass VR
 - Fixed the body, outline, shadow, and other passes failing to compile in Android and Quest builds
 - Fixed the screen effects (**Galaxy Screen Line / Glow / Paint**) not showing in built apps
+- Depth Rim, Crevice AO, and Contact Shadow now work on a plain URP Renderer with just **Depth Texture** on (they used to need a feature such as Hair Shadow added to the Renderer)
+- In the editor, characters no longer show in cyan while the shader compiles. Only the first time after importing or updating, the editor waits until compilation finishes (about 40 seconds per variant)
+- See-Through Bangs: the bangs copy now uses the same layer as the hair (the bangs no longer go missing with a character-only camera)
 - light color turning white at the brightness cap, the SDF face shadow vanishing under light from above, jagged character shadows on the cheek, grainy contact shadow borders, outline width with orthographic cameras, a line at the edge of see-through bangs
 - **Character shadow**: defaults changed to resolution 4096 and softness 4
 
@@ -105,6 +108,22 @@ Setting names are written as they appear when the Inspector language is set to *
 - **Galaxy Tears**: swapping the face no longer throws errors, and characters without eye bones no longer log a warning every frame
 - **Galaxy Sticky Strings**: changing `spread` and `breakLength` during play now takes effect
 - Rain splashes: FBX models with a scale such as 100 no longer emit far too many splashes
+- Rain splashes: swapping or removing a mesh during play no longer throws errors every frame
+- See-Through Bangs: duplicating a character during play no longer draws the bangs twice. A warning is logged when the hair mesh has Read/Write off, because the bangs cannot fade in a built app
+- **Galaxy Toon Face**: the head position and direction no longer stay behind after the component is turned off
+- **Galaxy Toon Hair Sway**: works on characters whose model is loaded later
+- **Galaxy Tears**: tears no longer stop part-way on dense face meshes
+- **Galaxy Screen Line / Glow / Paint**: now show with stacked cameras (Overlay) while post-processing is off, and when Intermediate Texture on the Renderer is set to Auto
+- Emission: baked lightmaps now receive light from emission (for existing materials, change any one setting in the Inspector to apply this)
+- Dissolve: a direction of (0, 0, 0) no longer hides the whole object
+
+**Editor tool fixes**
+
+- **Migration, Ramp Editor, SDF Shadow Map, Thickness Map, Normal Map**: choosing another character with the window still open no longer overwrites the files of the previous character
+- **Migration**: the original materials are no longer overwritten when their own folder is chosen as the destination. URP Lit materials with a Metallic Map no longer lose their metallic look
+- **Normal Map**: asks before overwriting a file with the same name
+- **Adding Hair Shadow / Volume to the Renderer**: two Renderers with the same name both get the feature
+- Inspector: the texture **Off** button now works for every texture (it did nothing for 12 of them, such as the shade texture and the hair map)
 
 **Performance**
 
