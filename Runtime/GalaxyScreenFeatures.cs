@@ -15,7 +15,7 @@ namespace GalaxyToon
         protected bool EnsureMaterial()
         {
             if (material != null) return true;
-            var shader = Shader.Find("Hidden/GalaxyToon/Screen");
+            var shader = GalaxyToonShaders.Find("Hidden/GalaxyToon/Screen");
             if (shader == null) return false;
             material = CoreUtils.CreateEngineMaterial(shader);
             return material != null;

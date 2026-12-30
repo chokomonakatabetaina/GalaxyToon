@@ -83,6 +83,7 @@ Setting names are written as they appear when the Inspector language is set to *
 - Foam: removed the single stray bubble that stayed where there is no foam
 - Fixed depth-based effects and screen effects with orthographic cameras and single-pass VR
 - Fixed the body, outline, shadow, and other passes failing to compile in Android and Quest builds
+- Fixed the screen effects (**Galaxy Screen Line / Glow / Paint**) not showing in built apps
 - light color turning white at the brightness cap, the SDF face shadow vanishing under light from above, jagged character shadows on the cheek, grainy contact shadow borders, outline width with orthographic cameras, a line at the edge of see-through bangs
 - **Character shadow**: defaults changed to resolution 4096 and softness 4
 

@@ -150,6 +150,7 @@ namespace GalaxyToon
         private float simTime, clock, nextFind, lastRealtime, lens;
         private bool cameraWasUnder;
         private UnderwaterPass pass;
+        private SurfaceInputPass inputPass;
 
         /// <summary>水面の材質(色や映り込みを変えるとき)。</summary>
         public Material Surface => surfaceMaterial != null ? surfaceMaterial : ownSurface;
@@ -206,7 +207,7 @@ namespace GalaxyToon
 
         private static Material Make(string shader)
         {
-            var s = Shader.Find(shader);
+            var s = GalaxyToonShaders.Find(shader);
             if (s == null)
             {
                 Debug.LogWarning("[GalaxyToon] シェーダーが見つかりません: " + shader);
@@ -584,7 +585,11 @@ namespace GalaxyToon
 
         private void OnBeginCamera(ScriptableRenderContext context, Camera camera)
         {
-            if (underwaterMaterial == null || camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection) return;
+            if (camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection) return;
+            var data = camera.GetUniversalAdditionalCameraData();
+            if (data == null || data.scriptableRenderer == null) return;
+            data.scriptableRenderer.EnqueuePass(inputPass ??= new SurfaceInputPass());
+            if (underwaterMaterial == null) return;
             var p = camera.transform.position;
             bool near = Inside(p) && p.y < SurfaceHeight + 0.35f + camera.nearClipPlane;
             if (camera == Camera.main)
@@ -595,11 +600,21 @@ namespace GalaxyToon
             }
             float wet = camera == Camera.main ? lens : 0f;
             if (!near && wet <= 0.001f) return;
-            var data = camera.GetUniversalAdditionalCameraData();
-            if (data == null || data.scriptableRenderer == null) return;
             pass ??= new UnderwaterPass();
             pass.Setup(underwaterMaterial, new Vector4(wet, lightShafts, 1f, 0.004f + camera.nearClipPlane * 0.012f));
             data.scriptableRenderer.EnqueuePass(pass);
+        }
+
+        /// <summary>何も描かない。水面が底を読めるように、深度と画面の色を半透明の前に用意させる(新しく作った URP Renderer は、深度を半透明の後に写す設定になっている)。</summary>
+        private sealed class SurfaceInputPass : ScriptableRenderPass
+        {
+            public SurfaceInputPass()
+            {
+                renderPassEvent = RenderPassEvent.BeforeRenderingTransparents;
+                ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Color);
+            }
+
+            public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData) { }
         }
 
         private sealed class UnderwaterPass : ScriptableRenderPass

@@ -50,7 +50,7 @@ namespace GalaxyToon
             if (settings == null || camera.cameraType != CameraType.Game || (camera.targetTexture != null && camera != Camera.main)) return;
             if (material == null)
             {
-                var s = shader != null ? shader : Shader.Find("Hidden/GalaxyToon/AnimeLines");
+                var s = shader != null ? shader : GalaxyToonShaders.Find("Hidden/GalaxyToon/AnimeLines");
                 if (s == null || !s.isSupported) return;
                 material = new Material(s) { hideFlags = HideFlags.HideAndDontSave };
             }

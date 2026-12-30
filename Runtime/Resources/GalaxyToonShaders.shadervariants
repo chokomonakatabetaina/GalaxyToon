@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!200 &20000000
+ShaderVariantCollection:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: GalaxyToonShaders
+  m_Shaders:
+  - first: {fileID: 4800000, guid: e46239c881d62754980f735b2f408e5b, type: 3}
+    second:
+      variants: []
+  - first: {fileID: 4800000, guid: 1d2604ada20e9a84886bb11034aa1a39, type: 3}
+    second:
+      variants: []
+  - first: {fileID: 4800000, guid: 935e06ca6a7072b45b4a6143a44f6ce0, type: 3}
+    second:
+      variants: []
+  - first: {fileID: 4800000, guid: 826bb8d2ba7231d4e86c4a8d4ca083bf, type: 3}
+    second:
+      variants: []
+  - first: {fileID: 4800000, guid: 1c0a65dd07345c94ebaa631d5e688253, type: 3}
+    second:
+      variants: []
+  - first: {fileID: 4800000, guid: 9c684bf8480f44b41887450617df9d0d, type: 3}
+    second:
+      variants: []

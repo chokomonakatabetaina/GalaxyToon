@@ -34,6 +34,10 @@ namespace GalaxyToon.Tests
         [TestCase("GalaxyShader/ToonFur")]
         [TestCase("Hidden/GalaxyToon/Screen")]
         [TestCase("Hidden/GalaxyToon/AnimeLines")]
+        [TestCase("GalaxyShader/Water")]
+        [TestCase("GalaxyShader/WaterParticle")]
+        [TestCase("Hidden/GalaxyToon/WaterSim")]
+        [TestCase("Hidden/GalaxyToon/Underwater")]
         public void Shader_CompilesWithoutErrors(string name)
         {
             var shader = Shader.Find(name);
@@ -50,7 +54,7 @@ namespace GalaxyToon.Tests
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildPipeline.GetBuildTargetGroup(target), target) || (platform == ShaderCompilerPlatform.D3D && Application.platform != RuntimePlatform.WindowsEditor))
                 Assert.Ignore($"{target} 用にコンパイルできない環境");
-            foreach (string name in new[] { ToonShaderName, "GalaxyShader/ToonFur" })
+            foreach (string name in new[] { ToonShaderName, "GalaxyShader/ToonFur", "GalaxyShader/Water", "GalaxyShader/WaterParticle", "Hidden/GalaxyToon/WaterSim", "Hidden/GalaxyToon/Underwater" })
             {
                 ShaderData.Subshader sub = ShaderUtil.GetShaderData(Shader.Find(name)).GetSubshader(0);
                 for (int i = 0; i < sub.PassCount; i++)
@@ -60,6 +64,17 @@ namespace GalaxyToon.Tests
                         Assert.IsTrue(info.Success, $"{name} {sub.GetPass(i).Name} {type}\n" + string.Join("\n", info.Messages.Select(m => m.message)));
                     }
             }
+        }
+
+        /// <summary>コンポーネントが名前で探すシェーダーは、ビルドで外れないように Resources の GalaxyToonShaders に並んでいる。</summary>
+        [Test]
+        public void ShadersFoundByName_AreKeptInBuilds()
+        {
+            var code = Directory.GetFiles(Path.GetFullPath(Path.Combine(PackageRoot, "Runtime")), "*.cs").Where(f => File.ReadAllText(f).Contains("GalaxyToonShaders.Find(")).Select(File.ReadAllText);
+            var names = code.SelectMany(c => Regex.Matches(c, "\"((?:Hidden/GalaxyToon|GalaxyShader)/\\w+)\"").Cast<Match>()).Select(m => m.Groups[1].Value).Distinct().ToList();
+            Assert.GreaterOrEqual(names.Count, 6, string.Join(", ", names));
+            var kept = AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(Resources.Load<ShaderVariantCollection>("GalaxyToonShaders")));
+            Assert.IsEmpty(names.Where(n => !kept.Contains(AssetDatabase.GetAssetPath(Shader.Find(n)))).ToList());
         }
 
         // ---- マテリアルの値の宣言
